@@ -14,7 +14,7 @@ import java.util.*;
 public class PatientProfileServlet extends HttpServlet {
 
     private EntityManagerFactory emf =
-            Persistence.createEntityManagerFactory("MedicalPU");
+            com.medical.util.JpaUtil.getEntityManagerFactory();
 
     // ================= GET =================
     protected void doGet(HttpServletRequest request, HttpServletResponse response)

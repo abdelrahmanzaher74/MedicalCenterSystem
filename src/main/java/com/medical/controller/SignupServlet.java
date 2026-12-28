@@ -1,6 +1,7 @@
 package com.medical.controller;
 
 import com.medical.model.entities.User;
+import com.medical.util.PasswordUtil;
 import jakarta.persistence.*;
 import jakarta.servlet.*;
 import jakarta.servlet.annotation.WebServlet;
@@ -12,10 +13,18 @@ import java.io.IOException;
 public class SignupServlet extends HttpServlet {
 
     private EntityManagerFactory emf =
-            Persistence.createEntityManagerFactory("MedicalPU");
+            com.medical.util.JpaUtil.getEntityManagerFactory();
 
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
+
+        String username = request.getParameter("username");
+        String password = request.getParameter("password");
+
+        if (username == null || username.isBlank() || password == null || password.isEmpty()) {
+            response.sendRedirect("signup.jsp?error=1");
+            return;
+        }
 
         EntityManager em = emf.createEntityManager();
 
@@ -23,8 +32,8 @@ public class SignupServlet extends HttpServlet {
             em.getTransaction().begin();
 
             User u = new User();
-            u.setUsername(request.getParameter("username"));
-            u.setPassword(request.getParameter("password"));
+            u.setUsername(username);
+            u.setPassword(PasswordUtil.hash(password));
 
             // 👇 default role
             u.setRole("staff");
@@ -36,9 +45,13 @@ public class SignupServlet extends HttpServlet {
             response.sendRedirect("login.jsp");
 
         } catch (Exception e) {
-            e.printStackTrace();
+            if (em.getTransaction().isActive()) {
+                em.getTransaction().rollback();
+            }
+            log("Signup failed", e);
+            response.sendRedirect("signup.jsp?error=1");
+        } finally {
+            em.close();
         }
-
-        em.close();
     }
 }

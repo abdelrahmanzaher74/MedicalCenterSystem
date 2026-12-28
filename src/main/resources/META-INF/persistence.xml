@@ -12,10 +12,10 @@
         <properties>
 
             <!-- SQL Server -->
-            <property name="javax.persistence.jdbc.driver" value="com.microsoft.sqlserver.jdbc.SQLServerDriver"/>
-            <property name="javax.persistence.jdbc.url" value="jdbc:sqlserver://localhost:1433;databaseName=MedicalCenter;encrypt=true;trustServerCertificate=true"/>
-            <property name="javax.persistence.jdbc.user" value="sa"/>
-            <property name="javax.persistence.jdbc.password" value="123456"/>
+            <property name="jakarta.persistence.jdbc.driver" value="com.microsoft.sqlserver.jdbc.SQLServerDriver"/>
+            <property name="jakarta.persistence.jdbc.url" value="jdbc:sqlserver://localhost:1433;databaseName=MedicalCenter;encrypt=true;trustServerCertificate=true"/>
+            <property name="jakarta.persistence.jdbc.user" value="sa"/>
+            <!-- The password comes from the DB_PASSWORD environment variable (see JpaUtil) -->
 
             <!-- Hibernate -->
             <property name="hibernate.dialect" value="org.hibernate.dialect.SQLServerDialect"/>

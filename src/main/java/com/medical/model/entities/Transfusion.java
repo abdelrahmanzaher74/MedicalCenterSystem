@@ -4,15 +4,12 @@
  */
 package com.medical.model.entities;
 
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
 import jakarta.persistence.JoinColumn;
-import jakarta.persistence.JoinColumns;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.NamedQueries;
 import jakarta.persistence.NamedQuery;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.xml.bind.annotation.XmlRootElement;
 import java.io.Serializable;
@@ -39,13 +36,6 @@ public class Transfusion implements Serializable {
     @JoinColumn(name = "Receiver_Id", referencedColumnName = "Blood_Id", insertable = false, updatable = false)
     @ManyToOne(optional = false)
     private Bloodtype bloodtype1;
-    @OneToOne(cascade = CascadeType.ALL, mappedBy = "transfusion1")
-    private Transfusion transfusion;
-    @JoinColumns({
-        @JoinColumn(name = "Receiver_Id", referencedColumnName = "Donor_Id", insertable = false, updatable = false),
-        @JoinColumn(name = "Donor_Id", referencedColumnName = "Receiver_Id", insertable = false, updatable = false)})
-    @OneToOne(optional = false)
-    private Transfusion transfusion1;
 
     public Transfusion() {
     }
@@ -80,22 +70,6 @@ public class Transfusion implements Serializable {
 
     public void setBloodtype1(Bloodtype bloodtype1) {
         this.bloodtype1 = bloodtype1;
-    }
-
-    public Transfusion getTransfusion() {
-        return transfusion;
-    }
-
-    public void setTransfusion(Transfusion transfusion) {
-        this.transfusion = transfusion;
-    }
-
-    public Transfusion getTransfusion1() {
-        return transfusion1;
-    }
-
-    public void setTransfusion1(Transfusion transfusion1) {
-        this.transfusion1 = transfusion1;
     }
 
     @Override

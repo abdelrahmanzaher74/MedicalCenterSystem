@@ -12,7 +12,7 @@ import java.util.List;
 public class BloodServlet extends HttpServlet {
 
     private EntityManagerFactory emf =
-            Persistence.createEntityManagerFactory("MedicalPU");
+            com.medical.util.JpaUtil.getEntityManagerFactory();
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)

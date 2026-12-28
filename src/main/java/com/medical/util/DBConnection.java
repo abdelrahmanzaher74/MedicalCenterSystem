@@ -10,8 +10,8 @@ public class DBConnection {
 
             String url = "jdbc:sqlserver://127.0.0.1:1433;databaseName=MedicalCenter;encrypt=true;trustServerCertificate=true";
 
-            String user = "sa";
-            String password = "123456";
+            String user = System.getenv().getOrDefault("DB_USER", "sa");
+            String password = System.getenv("DB_PASSWORD");
 
             Connection con = DriverManager.getConnection(url, user, password);
 

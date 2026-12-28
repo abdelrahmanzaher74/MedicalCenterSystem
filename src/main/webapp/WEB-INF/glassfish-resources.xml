@@ -6,8 +6,8 @@
         <property name="portNumber" value="1433"/>
         <property name="databaseName" value="MedicalCenter"/>
         <property name="User" value="sa"/>
-        <property name="Password" value="123456"/>
-        <property name="URL" value="jdbc:sqlserver://localhost:1433;databaseName=MedicalCenterjdbc:sqlserver://localhost:1433;databaseName=MedicalCenter;encrypt=true;trustServerCertificate=true"/>
+        <property name="Password" value="CHANGE_ME"/>
+        <property name="URL" value="jdbc:sqlserver://localhost:1433;databaseName=MedicalCenter;encrypt=true;trustServerCertificate=true"/>
         <property name="driverClass" value="com.microsoft.sqlserver.jdbc.SQLServerDriver"/>
     </jdbc-connection-pool>
     <jdbc-resource enabled="true" jndi-name="java:app/mc" object-type="user" pool-name="microsoft_sql_MedicalCenter_saPool"/>

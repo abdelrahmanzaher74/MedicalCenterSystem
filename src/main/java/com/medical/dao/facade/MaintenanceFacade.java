@@ -9,7 +9,7 @@ import java.util.List;
 public class MaintenanceFacade {
 
     private EntityManagerFactory emf =
-            Persistence.createEntityManagerFactory("MedicalPU");
+            com.medical.util.JpaUtil.getEntityManagerFactory();
 
     // ➕ ADD
     public void create(Maintenance m) {

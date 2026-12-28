@@ -4,7 +4,7 @@ Java web application for running a medical center: patients, doctors, appointmen
 
 ## Features
 
-- Sign up, log in and log out, with pages protected for signed-in users
+- Sign up, log in and log out, with hashed passwords and pages protected for signed-in users
 - Dashboard with totals for patients, staff, appointments and equipment
 - Add, update and delete patients, doctors, appointments, staff, equipment and maintenance records
 - Patient profile pages
@@ -41,8 +41,13 @@ You need JDK 11 or later, Maven, SQL Server and a GlassFish version that support
    ```bash
    git clone https://github.com/abdelrahmanzaher74/MedicalCenterSystem.git
    ```
-2. Create a SQL Server database named `MedicalCenter` with the project's tables.
-3. Set your own database user and password in `src/main/resources/META-INF/persistence.xml`.
+2. Run `database/schema.sql` in SQL Server Management Studio. It creates the `MedicalCenter` database, its tables and some starter data.
+3. Set these environment variables for GlassFish:
+   - `DB_PASSWORD`: your SQL Server password
+   - `DB_USER`: optional, the default is `sa`
+   - `DB_URL`: optional, the default is a local SQL Server on port 1433
+
+   If you already have an older database, widen the password column first: `ALTER TABLE Users ALTER COLUMN password NVARCHAR(255)`.
 4. Build the project with `mvn clean package`.
 5. Deploy the generated WAR file to GlassFish.
 

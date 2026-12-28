@@ -16,7 +16,7 @@
         </property>
 
         <property name="hibernate.connection.username">sa</property>
-        <property name="hibernate.connection.password">123</property>
+        <!-- Set hibernate.connection.password outside source control -->
 
         <!-- 🧠 Dialect -->
         <property name="hibernate.dialect">

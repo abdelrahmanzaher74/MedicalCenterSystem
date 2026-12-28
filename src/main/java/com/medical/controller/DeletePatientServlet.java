@@ -9,7 +9,7 @@ import java.io.IOException;
 public class DeletePatientServlet extends HttpServlet {
 
     private EntityManagerFactory emf =
-            Persistence.createEntityManagerFactory("MedicalPU");
+            com.medical.util.JpaUtil.getEntityManagerFactory();
 
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws IOException {

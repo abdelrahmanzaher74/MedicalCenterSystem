@@ -11,7 +11,7 @@ import java.math.BigDecimal;
 public class UpdateEquipmentServlet extends HttpServlet {
 
     private EntityManagerFactory emf =
-            Persistence.createEntityManagerFactory("MedicalPU");
+            com.medical.util.JpaUtil.getEntityManagerFactory();
 
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws IOException {

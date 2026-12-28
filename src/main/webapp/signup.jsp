@@ -128,6 +128,10 @@ small {
 
     <h2>Create Account</h2>
 
+<% if (request.getParameter("error") != null) { %>
+<p style="color:#ff6b6b">Could not create the account. Try another username.</p>
+<% } %>
+
 <form id="signupForm" action="signup" method="post">
 
     <!-- Username -->

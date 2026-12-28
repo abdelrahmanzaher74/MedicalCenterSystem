@@ -30,7 +30,7 @@ public class TestConnection extends HttpServlet {
         } catch (Exception e) {
 
             out.println("<h1>❌ ERROR</h1>");
-            e.printStackTrace(out);
+            log("Database test failed", e);
         }
     }
 }
