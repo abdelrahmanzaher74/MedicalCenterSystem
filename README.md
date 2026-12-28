@@ -1,96 +1,52 @@
-# 🏥 Medical Center System
+# Medical Center System
 
-A web-based system for managing a medical center, including patients, doctors, and appointments.
+Java web application for running a medical center: patients, doctors, appointments, staff and equipment in one place.
 
----
+## Features
 
-## 🚀 Features
+- Sign up, log in and log out, with pages protected for signed-in users
+- Dashboard with totals for patients, staff, appointments and equipment
+- Add, update and delete patients, doctors, appointments, staff, equipment and maintenance records
+- Patient profile pages
+- Blood types and transfusion records
+- Reports: appointments by date, appointments by doctor and most common diseases
 
-* 👨‍⚕️ Manage doctors and their schedules
-* 🧑‍🤝‍🧑 Manage patients
-* 📅 Book and manage appointments
-* 🔐 User authentication (Login & Register)
-* 🗂️ Organized database structure
+## Built with
 
----
+| Area | Tools |
+|---|---|
+| Backend | Java 11, Jakarta Servlets |
+| Pages | JSP, JSTL, HTML, CSS, JavaScript |
+| Data access | Hibernate, Jakarta Persistence (JPA) |
+| Database | Microsoft SQL Server |
+| Build and server | Maven, GlassFish |
 
-## 🛠️ Technologies Used
+## Project structure
 
-* Java (JSP & Servlets)
-* Maven
-* Microsoft SQL Server
-* HTML / CSS / JavaScript
-* GlassFish Server
+```
+src/main/java/com/medical/
+├── controller/   Servlets for each page and action
+├── dao/facade/   Data access classes
+├── filter/       Login check
+├── model/        Entities and DTOs
+└── util/         Database and Hibernate helpers
+src/main/webapp/  JSP pages, CSS and JavaScript
+```
 
----
+## Run it
 
-## 🗄️ Database Setup
+You need JDK 11 or later, Maven, SQL Server and a GlassFish version that supports Jakarta EE 10.
 
-### Option 1 (Recommended)
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/abdelrahmanzaher74/MedicalCenterSystem.git
+   ```
+2. Create a SQL Server database named `MedicalCenter` with the project's tables.
+3. Set your own database user and password in `src/main/resources/META-INF/persistence.xml`.
+4. Build the project with `mvn clean package`.
+5. Deploy the generated WAR file to GlassFish.
 
-1. Open SQL Server Management Studio (SSMS)
-2. Create a new database:
-   MedicalCenter
-3. Open the file:
-   database/medical_center.sql
-4. Execute the script
+## Team
 
----
-
-### Option 2 (Backup)
-
-1. Open SSMS
-2. Right-click on Databases → Restore Database
-3. Select the file:
-   database/Medical_Center.bak
-4. Restore the database
-
----
-
-## ⚙️ Configuration
-
-Update the database connection in your project:
-
-Example:
-jdbc:sqlserver://localhost:1433;databaseName=MedicalCenter
-
-Make sure SQL Server is running.
-
----
-
-## ▶️ How to Run
-
-1. Open the project in NetBeans
-2. Build the project (Maven)
-3. Deploy using GlassFish Server
-4. Open in browser:
-   http://localhost:8080/MedicalCenterSystem
-
----
-
-## 📁 Project Structure
-
-MedicalCenterSystem/
-│── src/
-│── database/
-│   ├── medical_center.sql
-│   └── Medical_Center.bak
-│── pom.xml
-
----
-
-## 👨‍💻 Author
-
-Abdelrahman Zaher
-Ebraam Raafat 
----
-
-## 📌 Notes
-
-* Make sure SQL Server service is running
-* Update DB credentials if needed
-* Use the SQL file for best compatibility
-
-Documentation:
-https://drive.google.com/drive/u/2/folders/1jLBxSanezHjI-WuPO-1uRyOTaC-RMSZh
----
+- [Abdelrahman Zaher](https://github.com/abdelrahmanzaher74)
+- Ebraam Raafat
