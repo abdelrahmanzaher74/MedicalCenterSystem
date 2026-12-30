@@ -2,6 +2,25 @@
 
 Java web application for running a medical center: patients, doctors, appointments, staff and equipment in one place.
 
+![Dashboard](images/dashboard.png)
+
+## Try it
+
+The demo needs only Java 17 or later. It has its own in-memory database, so there is no SQL Server or GlassFish to set up.
+
+1. Download [medical-center-demo.zip](https://github.com/abdelrahmanzaher74/MedicalCenterSystem/releases/latest/download/medical-center-demo.zip) and unzip it.
+2. Run `run.bat` on Windows, or `sh run.sh` on Mac and Linux.
+3. Open http://localhost:8080 and sign in with `demo` and `Demo123`, or create your own account.
+
+With Docker, no download is needed:
+
+```bash
+docker build -t medical-center https://github.com/abdelrahmanzaher74/MedicalCenterSystem.git
+docker run --rm -p 8080:8080 medical-center
+```
+
+Every person in the demo is made up, and the data resets when the demo stops.
+
 ## Features
 
 - Sign up, log in and log out, with hashed passwords and pages protected for signed-in users
@@ -19,7 +38,7 @@ Java web application for running a medical center: patients, doctors, appointmen
 | Pages | JSP, JSTL, HTML, CSS, JavaScript |
 | Data access | Hibernate, Jakarta Persistence (JPA) |
 | Database | Microsoft SQL Server |
-| Build and server | Maven, GlassFish |
+| Build and server | Maven, GlassFish. The demo uses Tomcat and H2 |
 
 ## Project structure
 
@@ -31,9 +50,12 @@ src/main/java/com/medical/
 ├── model/        Entities and DTOs
 └── util/         Database and Hibernate helpers
 src/main/webapp/  JSP pages, CSS and JavaScript
+database/         SQL Server schema and starter data
+demo/             Scripts that start the demo
+tests/            Test that uses the running demo like a visitor
 ```
 
-## Run it
+## Run it with SQL Server
 
 You need JDK 11 or later, Maven, SQL Server and a GlassFish version that supports Jakarta EE 10.
 
@@ -50,6 +72,16 @@ You need JDK 11 or later, Maven, SQL Server and a GlassFish version that support
    If you already have an older database, widen the password column first: `ALTER TABLE Users ALTER COLUMN password NVARCHAR(255)`.
 4. Build the project with `mvn clean package`.
 5. Deploy the generated WAR file to GlassFish.
+
+## Tests
+
+GitHub builds the demo on every push and runs `tests/smoke_test.py` against it on Linux, Windows and Docker. The test signs in, opens every page, and adds, edits and deletes records. The SQL Server setup is not part of this test.
+
+## Current limitations
+
+- An appointment keeps its date, not its time.
+- Every new doctor gets the same price.
+- There is no page for departments. They come from the starter data.
 
 ## Team
 
