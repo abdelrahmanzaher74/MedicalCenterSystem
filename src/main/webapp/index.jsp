@@ -126,7 +126,7 @@ Welcome, <%= user.getUsername() %></span>
 
     <!-- 📊 CHART -->
     <div class="card card-custom p-4">
-        <h4 class="mb-3">Patients Growth</h4>
+        <h4 class="mb-3">Overview</h4>
         <canvas id="myChart"></canvas>
     </div>
 
@@ -137,19 +137,20 @@ Welcome, <%= user.getUsername() %></span>
 const ctx = document.getElementById('myChart');
 
 new Chart(ctx, {
-    type: 'line',
+    type: 'bar',
     data: {
-        labels: ['Jan','Feb','Mar','Apr','May','Jun'],
+        labels: ['Patients', 'Staff', 'Appointments', 'Equipment'],
         datasets: [{
-            label: 'Patients Growth',
-            data: [5, 15, 25, 40, 60, 80],
-            borderWidth: 3,
-            tension: 0.4,
-            fill: true
+            label: 'Records',
+            data: [${empty patientsCount ? 0 : patientsCount}, ${empty staffCount ? 0 : staffCount}, ${empty appointmentsCount ? 0 : appointmentsCount}, ${empty equipmentCount ? 0 : equipmentCount}],
+            backgroundColor: ['#0d6efd', '#198754', '#ffc107', '#dc3545'],
+            borderRadius: 8
         }]
     },
     options: {
-        responsive: true
+        responsive: true,
+        plugins: { legend: { display: false } },
+        scales: { y: { beginAtZero: true, ticks: { precision: 0 } } }
     }
 });
 

@@ -1,0 +1,90 @@
+name: Build and test
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      - name: Build the demo package
+        run: |
+          mvn -q -B package
+          mvn -q -B dependency:copy -Dartifact=com.heroku:webapp-runner:10.1.63.0 -DoutputDirectory=target
+          mkdir -p out/medical-center-demo
+          cp demo/run.* out/medical-center-demo/
+          cp target/MedicalCenterSystem-1.0.war out/medical-center-demo/medical-center.war
+          cp target/webapp-runner-*.jar out/medical-center-demo/webapp-runner.jar
+          cd out && zip -qr medical-center-demo.zip medical-center-demo
+
+      - name: Use the demo like a visitor
+        run: |
+          sh out/medical-center-demo/run.sh > demo.log 2>&1 &
+          python3 tests/smoke_test.py || { tail -n 150 demo.log; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: medical-center-demo
+          path: out/medical-center-demo.zip
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Use the demo in Docker like a visitor
+        run: |
+          docker build -q -t medical-center .
+          docker run -d --name demo -p 8080:8080 medical-center
+          python3 tests/smoke_test.py || { docker logs --tail 150 demo; exit 1; }
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: actions/download-artifact@v4
+        with:
+          name: medical-center-demo
+      - name: Use run.bat like a visitor
+        shell: pwsh
+        run: |
+          Expand-Archive medical-center-demo.zip .
+          Start-Process cmd -ArgumentList '/c medical-center-demo\run.bat > demo.log 2>&1' -WindowStyle Hidden
+          python tests/smoke_test.py
+          if ($LASTEXITCODE) { Get-Content demo.log -Tail 100; exit 1 }
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [build, docker, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: medical-center-demo
+      - name: Publish the demo
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" medical-center-demo.zip --repo "$GITHUB_REPOSITORY"
+          --title "Medical Center demo ${GITHUB_REF_NAME#v}"
+          --notes "Needs Java 17 or later. Unzip it, run run.bat (Windows) or run.sh (Mac and Linux), open http://localhost:8080 and sign in with demo / Demo123. The data is made up and resets when the demo stops."

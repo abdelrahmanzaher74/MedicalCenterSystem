@@ -47,7 +47,7 @@ public class LoginServlet extends HttpServlet {
             session.setAttribute("user", user);
             session.setAttribute("role", user.getRole());
 
-            response.sendRedirect("index.jsp");
+            response.sendRedirect("dashboard");
         } catch (RuntimeException e) {
             log("Login failed", e);
             response.sendRedirect("login.jsp?error=1");

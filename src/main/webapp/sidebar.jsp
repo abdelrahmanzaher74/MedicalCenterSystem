@@ -67,6 +67,7 @@
     </a>
     <a href="equipment" class="nav-link">
     <i class="fas fa-cogs me-2"></i> Equipment
+    </a>
 <a href="transfusion">
     <i class="fas fa-droplet me-2"></i> Blood Compatibility
 </a>

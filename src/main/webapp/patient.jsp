@@ -76,7 +76,7 @@ if (error != null) {
 </div>
 
 <div class="col-md-3">
-<select name="blood_id" id="blood" class="form-select">
+<select name="blood_id" id="blood" class="form-select" required>
 <option value="">Blood</option>
 
 <%
@@ -101,7 +101,7 @@ if (bloodList != null) {
 </div>
 
 <div class="col-md-3">
-<input type="text" name="name" id="name" class="form-control" placeholder="Name">
+<input type="text" name="name" id="name" class="form-control" placeholder="Name" required>
 <small id="nameError" class="text-danger"></small>
 </div>
 
