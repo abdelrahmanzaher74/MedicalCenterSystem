@@ -1,0 +1,2 @@
+<%@ page session="false" %>
+<%-- Pages open a session by default. Nothing here uses one, and it leaves a cookie with every visitor. --%>

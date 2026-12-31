@@ -5,6 +5,7 @@ import static com.medical.Site.form;
 import static com.medical.Site.page;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.medical.Site.Answer;
@@ -78,6 +79,13 @@ class PagesTest {
         assertEquals(401, wrong.status());
         assertTrue(wrong.body().contains("The username or the password is wrong"));
         assertFalse(wrong.body().contains("Demo124"), "a password never comes back in the page");
+    }
+
+    @Test
+    void readingPagesLeavesNoCookies() {
+        for (Answer answer : List.of(page(null, "login"), page(null, "nothing/here"), page(demo("reception"), "dashboard"))) {
+            assertNull(answer.cookie());
+        }
     }
 
     @Test

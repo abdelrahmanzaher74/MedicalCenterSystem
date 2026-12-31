@@ -6,4 +6,4 @@ trap "kill $!" EXIT # a program left behind would keep the job open
 timeout 60 bash -c 'until curl -sf http://localhost:8080/health > /dev/null; do sleep 0.5; done'
 
 (cd android && sh ./gradlew -Pserver=http://10.0.2.2:8080 :app:connectedDebugAndroidTest)
-python3 .github/try-release.py
+python3 .github/try-release.py http://localhost:8080

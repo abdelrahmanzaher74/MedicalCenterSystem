@@ -1,0 +1,62 @@
+name: The app on the public site
+
+# Uses the finished app on the site that everyone uses, on an old and a new Android.
+# It runs when the address of the site changes. Started by hand, it takes the app that people download.
+on:
+  push:
+    branches: ["**"]
+    paths: [android/gradle.properties, .github/workflows/live.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  phone:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1 # so two phones never want the same time with the doctor
+      matrix:
+        android: [26, 36]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Take the published app
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern '*.apk' --dir android/app/build/outputs/apk/release
+      - uses: actions/setup-java@v6
+        if: github.event_name == 'push'
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+        if: github.event_name == 'push'
+      - name: Build the app
+        if: github.event_name == 'push'
+        working-directory: android
+        run: |
+          keytool -genkeypair -keystore test.jks -storepass for-this-run -alias test -keyalg RSA -dname CN=test -validity 1
+          printf 'file=test.jks\npassword=for-this-run\nalias=test\n' > keystore.properties
+          sh ./gradlew :app:assembleRelease
+      - name: Let the emulator use the hardware
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.android }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: python3 .github/try-release.py "$(sed -n 's/^server=//p' android/gradle.properties)"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: public-site-android-${{ matrix.android }}
+          path: release-screens

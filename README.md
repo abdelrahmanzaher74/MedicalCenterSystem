@@ -2,10 +2,10 @@
 
 A medical center on one website and one Android app. Patients book visits, doctors see their day and write in the files of their patients, and reception and the admin run the rest.
 
-**[Open the website](https://medical-center-demo.onrender.com)** · **[Download the Android app](https://github.com/abdelrahmanzaher74/MedicalCenterSystem/releases/latest)**
+**[Open the website](https://medical-center-demo.up.railway.app)** · **[Download the Android app](https://github.com/abdelrahmanzaher74/MedicalCenterSystem/releases/latest)**
 
 > This is a demo. Every person in it is made up, and other visitors can see what you type, so do not enter real details.
-> The website runs on a free server that sleeps when nobody uses it. The first visit after that can take a minute.
+> The website runs on a free server that sleeps when nobody uses it. The first visit after that takes a few seconds longer.
 
 ![The day at reception](images/dashboard.jpg)
 
@@ -54,7 +54,7 @@ The app never talks to the database. Both doors lead to the same services, so a 
 | Part | Tools |
 |---|---|
 | Website and API | Java 17, Jakarta Servlets, JSP, Hibernate, Tomcat inside the program, Maven |
-| Database | PostgreSQL on Neon. H2 in memory when you run it at home |
+| Database | PostgreSQL on Railway. H2 in memory when you run it at home |
 | Android app | Kotlin, Jetpack Compose, coroutines, OkHttp, Android 8 and later |
 | Hosting | Docker on Railway, free plan |
 | Tests | JUnit, a real PostgreSQL inside the tests, Robolectric, an Android emulator on GitHub Actions |
@@ -105,16 +105,16 @@ Settings come from environment variables:
 
 ## Put it online
 
-The website runs on [Railway](https://railway.com) from the `Dockerfile`, and its database is on [Neon](https://neon.com). Both are free and need no card.
+The website and its database run on [Railway](https://railway.com), and it needs no card. A new account starts with a trial of up to 30 days. After it, choose the Free plan and deploy again.
 
-1. Make a database on Neon and copy its address.
-2. Make a Railway service from this repository, and give it `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `DEMO` and `CLIENT_IP_HEADER` = `X-Real-IP`. The site makes its tables by itself.
+1. Make a project on Railway and add a PostgreSQL database to it.
+2. Add a service from this repository, and give it `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `DEMO` and `CLIENT_IP_HEADER` = `X-Real-IP`. The site makes its tables by itself.
 3. In the service's settings, use `/health` as the health check, turn on Serverless, and generate a domain.
 4. Put the domain in [android/gradle.properties](android/gradle.properties), so the app finds the site.
 
 ## Tests
 
-GitHub runs all of these on every push: the website's tests on a real PostgreSQL, a visitor's tour of the finished website on Linux, Windows and Docker, the app's tests with a picture of every screen in Arabic and English, and the app on an Android 8 and an Android 16 emulator against the real website.
+GitHub runs all of these on every push: the website's tests on a real PostgreSQL, a visitor's tour of the finished website on Linux, Windows and Docker, the app's tests with a picture of every screen in Arabic and English, and the app on an Android 8 and an Android 16 emulator against the real website. When the public address changes, the finished app is also tried on the public site.
 
 ## Current limitations
 
