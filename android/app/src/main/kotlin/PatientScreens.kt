@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -54,7 +55,12 @@ fun AppointmentsScreen(
     Scaffold(
         topBar = { TopAppBar({ Text(stringResource(R.string.my_appointments)) }, actions = { account() }) },
         floatingActionButton = {
-            ExtendedFloatingActionButton({ Text(stringResource(R.string.book)) }, { Picture(R.drawable.add, null) }, book, containerColor = MaterialTheme.colorScheme.primary)
+            // The version of this button with "text" and "icon" hides its text from screen readers
+            ExtendedFloatingActionButton(book, containerColor = MaterialTheme.colorScheme.primary) {
+                Picture(R.drawable.add, null)
+                Spacer(Modifier.width(12.dp))
+                Text(stringResource(R.string.book))
+            }
         },
     ) { padding ->
         Reading(visits, reload, Modifier.fillMaxSize().padding(padding)) { all ->

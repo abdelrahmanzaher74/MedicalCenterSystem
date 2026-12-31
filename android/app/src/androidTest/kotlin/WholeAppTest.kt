@@ -8,6 +8,7 @@ import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -70,7 +71,7 @@ class WholeAppTest {
         wait(R.string.book_now)
         val formats = Formats(compose.activity.resources.configuration.locales[0])
         val day = Clinic.openDays(runBlocking { app.api.doctors() }.first { it.id == 1 }.days)[2]
-        last(formats.shortDay(day).substringAfter(' ')).performClick()
+        compose.onNodeWithText("${formats.weekday(day)}\n${formats.shortDay(day).substringAfter(' ')}").performClick()
         wait(formats.day(day))
         compose.waitUntil("a free time", 60_000) { compose.onAllNodesWithText(" PM", substring = true).fetchSemanticsNodes().isNotEmpty() }
         last(" PM").performScrollTo().performClick()
@@ -96,16 +97,22 @@ class WholeAppTest {
 
         // Then the doctor changes the note of an earlier visit
         last(text(R.string.today)).performClick()
+        var shown = Clinic.today()
+        fun waitForVisits() = compose.waitUntil("the visits of $shown", 60_000) {
+            has(formats.day(shown)) && compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty()
+        }
+        waitForVisits()
         repeat(7) {
             if (!has(text(R.string.edit_note))) {
+                shown = shown.minusDays(1)
                 compose.onNodeWithContentDescription(text(R.string.previous_day)).performClick()
-                compose.waitUntil("the day's visits", 60_000) { has(text(R.string.edit_note)) || has(text(R.string.no_patients)) || has(text(R.string.did_not_come)) }
+                waitForVisits()
             }
         }
         last(text(R.string.edit_note)).performScrollTo().performClick()
         val note = "Written on a phone, $name. "
         type(R.string.note, note)
-        last(text(R.string.save)).performClick()
+        last(text(R.string.save)).performScrollTo().performClick()
         wait(R.string.message_saved)
         wait(note.trim())
         signOut()

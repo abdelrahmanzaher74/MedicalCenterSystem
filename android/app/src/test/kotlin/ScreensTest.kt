@@ -6,6 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
@@ -59,8 +61,13 @@ abstract class Screens(private val folder: String) {
     }
     private fun show(screen: @Composable () -> Unit) = compose.setContent { MedicalCenterTheme(screen) }
 
+    /** Saves a picture of the screen, and checks that a screen reader has a name for every button on it. */
     private fun picture(name: String) {
         compose.waitForIdle()
+        val nameless = compose.onAllNodes(hasClickAction()).fetchSemanticsNodes().filter {
+            it.config.getOrNull(SemanticsProperties.Text).isNullOrEmpty() && it.config.getOrNull(SemanticsProperties.ContentDescription).isNullOrEmpty()
+        }
+        assertEquals("buttons without a name", emptyList<Any>(), nameless.map { it.boundsInRoot })
         val screen = (compose.onRoot().fetchSemanticsNode().root as ViewRootForTest).view
         val bitmap = Bitmap.createBitmap(screen.width, screen.height, Bitmap.Config.ARGB_8888)
         compose.runOnIdle { screen.draw(Canvas(bitmap)) }
