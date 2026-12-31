@@ -1,0 +1,11 @@
+.gradle/
+.idea/
+.kotlin/
+build/
+local.properties
+*.iml
+*.apk
+# The signing key and its password stay on the developer's computer
+*.jks
+*.keystore
+keystore.properties

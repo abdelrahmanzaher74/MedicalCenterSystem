@@ -1,0 +1,110 @@
+package io.github.abdelrahmanzaher74.medicalcenter
+
+import java.time.LocalDate
+import java.time.LocalDateTime
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Before
+import org.junit.Test
+
+/** The app's side of the API, against a small server that answers what each test needs. */
+class ApiTest {
+    private val site = MockWebServer()
+    private var token: String? = "secret"
+    private var now = 0L
+    private lateinit var api: Api
+
+    @Before fun start() {
+        site.start()
+        api = Api(site.url("/"), { token }, patience = 3_000, pause = 20, clock = { now })
+        now = 100_000_000
+    }
+
+    @After fun stop() = site.close()
+
+    private fun json(text: String, status: Int = 200) = site.enqueue(MockResponse.Builder().code(status).addHeader("Content-Type", "application/json;charset=UTF-8").body(text).build())
+    private fun health() = site.enqueue(MockResponse.Builder().addHeader("Content-Type", "text/plain").body("ok").build())
+    private fun sleepingHost(status: Int = 503) = site.enqueue(MockResponse.Builder().code(status).addHeader("Content-Type", "text/html").body("<h1>Starting</h1>").build())
+    private fun failure(call: suspend () -> Unit): String = try {
+        runBlocking { call() }
+        "no failure"
+    } catch (e: Failure) {
+        e.code
+    }
+
+    @Test fun readsAppointmentsAndSendsTheToken() = runBlocking {
+        json("""[{"id":7,"startsAt":"2026-12-31T10:30:00","status":"NO_SHOW","doctorId":1,"doctor":"Dr. Sara Adel","price":500.00,"payment":"Cash","new":{}}]""")
+        val visit = api.appointments().single()
+        assertEquals(PatientVisit(7, LocalDateTime.of(2026, 12, 31, 10, 30), Status.NO_SHOW, "Dr. Sara Adel", price = 500.0), visit)
+        val call = site.takeRequest()
+        assertEquals("/api/v1/appointments", call.target)
+        assertEquals("Bearer secret", call.headers["Authorization"])
+    }
+
+    @Test fun waitsForASleepingSite() = runBlocking {
+        sleepingHost()
+        sleepingHost(200)
+        sleepingHost(502)
+        json("""["2027-01-03T11:00:00"]""")
+        assertEquals(listOf(LocalDateTime.of(2027, 1, 3, 11, 0)), api.freeTimes(2, LocalDate.of(2027, 1, 3)))
+        assertEquals(4, site.requestCount)
+        assertEquals("/api/v1/doctors/2/slots?date=2027-01-03", site.takeRequest().target)
+    }
+
+    @Test fun wakesTheSiteBeforeAChangeAndSendsTheChangeOnce() = runBlocking {
+        sleepingHost()
+        health()
+        json("""{"id":12}""")
+        api.book(3, LocalDateTime.of(2027, 1, 3, 11, 0))
+        assertEquals(listOf("/health", "/health", "/api/v1/appointments"), List(3) { site.takeRequest() }.map { it.target })
+
+        // The site just answered, so it is awake
+        json("""{"ok":true}""")
+        api.cancel(12)
+        assertEquals("/api/v1/appointments/12/cancel", site.takeRequest().target)
+        assertEquals(4, site.requestCount)
+    }
+
+    @Test fun neverSendsAChangeTwice() {
+        health()
+        sleepingHost()
+        assertEquals(Failure.NO_SERVER, failure { api.cancel(12) })
+        assertEquals(2, site.requestCount)
+    }
+
+    @Test fun givesUpOnASiteThatNeverAnswers() {
+        repeat(200) { sleepingHost() }
+        api = Api(site.url("/"), { token }, patience = 200, pause = 20)
+        assertEquals(Failure.NO_SERVER, failure { api.doctors() })
+    }
+
+    @Test fun tellsWhyTheSiteRefused() {
+        health()
+        json("""{"code":"slot_taken","message":"This time is not free any more"}""", 409)
+        assertEquals("slot_taken", failure { api.book(1, LocalDateTime.of(2027, 1, 3, 11, 0)) })
+        json("""{"code":"signed_out","message":"Sign in first"}""", 401)
+        assertEquals(Failure.SIGNED_OUT, failure { api.appointments() })
+        json("not json")
+        assertEquals("server", failure { api.appointments() })
+    }
+
+    @Test fun signsInWithoutAToken() = runBlocking {
+        token = null
+        health()
+        json("""{"token":"new","me":{"username":"demo-doctor","name":"Dr. Sara Adel","role":"DOCTOR","demo":true}}""")
+        assertEquals(SignedIn("new", Me("demo-doctor", "Dr. Sara Adel", Role.DOCTOR, true)), api.signIn("demo-doctor", "Demo123"))
+        site.takeRequest()
+        val call = site.takeRequest()
+        assertNull(call.headers["Authorization"])
+        assertEquals("""{"username":"demo-doctor","password":"Demo123"}""", call.body?.utf8())
+    }
+
+    @Test fun saysWhenThereIsNoConnection() {
+        site.close()
+        assertEquals(Failure.OFFLINE, failure { api.appointments() })
+    }
+}
