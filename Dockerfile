@@ -9,7 +9,7 @@ COPY src src
 RUN mvn -q -B -DskipTests package
 # Java can prepare classes for a faster start only when they are in jar files
 RUN cd target/medical-center && jar -cf /site.jar -C WEB-INF/classes . \
-    && rm -r WEB-INF/classes \
+    && rm WEB-INF/classes/META-INF/persistence.xml \
     && printf '%s\n' '-cp' "/app/site.jar:$(ls WEB-INF/lib/*.jar | sed 's|^|/app/pages/|' | paste -sd:)" \
        '-Xmx200m' '-Xss512k' '-XX:MaxMetaspaceSize=128m' '-XX:ReservedCodeCacheSize=48m' '-XX:+UseSerialGC' '-XX:TieredStopAtLevel=1' > /java.args
 

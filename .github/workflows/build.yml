@@ -48,6 +48,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: docker build -q -t medical-center .
+        timeout-minutes: 10
       - name: Use the site in Docker like a visitor
         run: |
           docker run -d --name demo --memory 512m -p 8080:8080 medical-center

@@ -37,9 +37,15 @@ public final class Main {
                 Duration.between(me.startInstant().orElse(Instant.now()), Instant.now()).toMillis() / 1000.0,
                 me.totalCpuDuration().orElse(Duration.ZERO).toMillis() / 1000.0);
         if (args.length > 0 && args[0].equals("--practice")) {
-            practice(port);
-            tomcat.stop();
-            System.exit(0);
+            int result = 0;
+            try {
+                practice(port);
+                tomcat.stop();
+            } catch (Exception e) {
+                e.printStackTrace();
+                result = 1; // without an exit the server's threads would keep a broken build open
+            }
+            System.exit(result);
         }
         tomcat.getServer().await();
     }
