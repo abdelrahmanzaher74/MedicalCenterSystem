@@ -120,6 +120,7 @@ public class ApiServlet extends HttpServlet {
             }
             case "GET bills" -> {
                 only(me, Role.PATIENT);
+                DemoData.fillAppointments();
                 yield BillService.ofPatient(me.patientId()).stream().map(Answers.BillCard::of).toList();
             }
 
