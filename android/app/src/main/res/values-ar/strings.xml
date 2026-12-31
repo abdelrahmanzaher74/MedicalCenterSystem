@@ -17,7 +17,7 @@
     <string name="phone_optional">التليفون (اختياري)</string>
     <string name="password_rule">8 حروف على الأقل</string>
     <string name="ended">تسجيل دخولك انتهى. ادخل تاني.</string>
-    <string name="waking">الموقع على سيرفر مجاني بينام لما محدش يستخدمه، وبيصحى في حوالي دقيقة.</string>
+    <string name="waking">الموقع على سيرفر مجاني بينام لما محدش يستخدمه، وممكن ياخد لحد دقيقة عشان يصحى.</string>
     <string name="back">رجوع</string>
     <string name="sign_out">خروج</string>
     <string name="account">الحساب</string>

@@ -26,7 +26,7 @@ public final class Database {
     public static synchronized void open() {
         String address = Settings.get("DATABASE_URL", null);
         if (address == null) {
-            if (Settings.get("RENDER", null) != null) {
+            if (Settings.get("RAILWAY_PROJECT_ID", null) != null) {
                 // Without this check an online site would start, look fine, and lose its data on every restart
                 throw new IllegalStateException("Set DATABASE_URL in the host's settings");
             }

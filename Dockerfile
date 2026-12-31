@@ -19,7 +19,7 @@ COPY --from=build /site.jar /java.args /app/
 COPY --from=build /src/target/medical-center /app/pages
 WORKDIR /app/pages
 USER site
-# Runs the site once and saves its loaded classes. A free host has a tenth of a processor, and this makes every start there faster
+# Runs the site once and saves its loaded classes. A free host stops the site when nobody uses it, and this makes every start faster
 RUN java @/app/java.args -XX:AOTCacheOutput=/app/ready/site.aot com.medical.Main --practice && test -s /app/ready/site.aot
 EXPOSE 8080
 CMD ["java", "@/app/java.args", "-XX:AOTCache=/app/ready/site.aot", "com.medical.Main"]

@@ -74,7 +74,7 @@ class Failure(val code: String) : Exception(code) {
 /**
  * Talks to the site's API, which docs/api.md describes.
  *
- * The free host puts the site to sleep when nobody uses it, and waking up takes about a minute. During that time the host itself
+ * The free host puts the site to sleep when nobody uses it, and waking up takes a while. During that time the host itself
  * answers, or keeps the call waiting. So the app reads again until the site answers, and wakes the site before a call that changes
  * something, because such a call must not be sent twice.
  */
@@ -142,25 +142,30 @@ class Api(
         val request = Request.Builder().url(server.resolve("/$path")!!)
             .method(method, if (method == "GET") null else json.encodeToString(body.orEmpty()).toRequestBody(JSON))
         token?.let { request.header("Authorization", "Bearer $it") }
-        val (status, type, text) = try {
+        val answer = try {
             client.newCall(request.build()).answer()
         } catch (e: IOException) {
             throw Failure(if (e is SocketTimeoutException || e.message == "timeout") Failure.NO_SERVER else Failure.OFFLINE)
         }
-        val fromSite = type?.startsWith("application/json") == true || path == "health" && text == "ok"
-        if (!fromSite) return null
+        if (!answer.isFromSite(path)) return null
         lastAnswer = clock()
-        if (status in 200..299) return text
-        throw Failure(try { json.decodeFromString<Refusal>(text).code } catch (e: IllegalArgumentException) { "server" })
+        if (answer.status in 200..299) return answer.text
+        throw Failure(try { json.decodeFromString<Refusal>(answer.text).code } catch (e: IllegalArgumentException) { "server" })
     }
 
-    private suspend fun Call.answer(): Triple<Int, String?, String> = suspendCancellableCoroutine { waiting ->
+    private class Answer(val status: Int, val type: String?, val byHost: Boolean, val text: String) {
+        /** Railway, the host, answers in JSON too while the site wakes up. It marks those answers, and the site itself never sends 502 to 504. */
+        fun isFromSite(path: String) =
+            !byHost && status !in 502..504 && (type?.startsWith("application/json") == true || path == "health" && text == "ok")
+    }
+
+    private suspend fun Call.answer(): Answer = suspendCancellableCoroutine { waiting ->
         waiting.invokeOnCancellation { cancel() }
         enqueue(object : Callback {
             override fun onFailure(call: Call, e: IOException) = waiting.resumeWithException(e)
             override fun onResponse(call: Call, response: Response) {
                 val answer = try {
-                    response.use { Triple(it.code, it.header("Content-Type"), it.body.string()) }
+                    response.use { Answer(it.code, it.header("Content-Type"), it.header("X-Railway-Fallback") != null, it.body.string()) }
                 } catch (e: IOException) {
                     return waiting.resumeWithException(e)
                 }

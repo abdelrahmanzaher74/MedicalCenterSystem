@@ -56,7 +56,7 @@ jobs:
           docker logs demo 2>&1 | grep -iE 'ready|warn|aot' || true
           docker stats --no-stream demo
           docker rm -f demo
-      - name: Start it on a tenth of a processor, like the free host
+      - name: Start it on a tenth of a processor, to see how a very small host copes
         run: |
           docker run -d --name slow --cpus 0.1 --memory 512m -p 8080:8080 medical-center
           python3 tests/smoke_test.py --look || { docker logs --tail 150 slow; exit 1; }

@@ -55,6 +55,18 @@ class ApiTest {
         assertEquals("/api/v1/doctors/2/slots?date=2027-01-03", site.takeRequest().target)
     }
 
+    /** What Railway really sends in the site's place. It is JSON, but not from the site. */
+    @Test fun waitsWhenTheHostAnswersInJson() = runBlocking {
+        for (status in listOf(502, 404)) {
+            val text = """{"status":"error","code":$status,"message":"Application failed to respond","request_id":"x"}"""
+            site.enqueue(MockResponse.Builder().code(status).addHeader("Content-Type", "application/json").addHeader("X-Railway-Fallback", "true").body(text).build())
+        }
+        json("""{"status":"error","code":502}""", 502)
+        json("[]")
+        assertEquals(emptyList<PatientVisit>(), api.appointments())
+        assertEquals(4, site.requestCount)
+    }
+
     @Test fun wakesTheSiteBeforeAChangeAndSendsTheChangeOnce() = runBlocking {
         sleepingHost()
         health()

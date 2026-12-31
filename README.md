@@ -5,7 +5,7 @@ A medical center on one website and one Android app. Patients book visits, docto
 **[Open the website](https://medical-center-demo.onrender.com)** · **[Download the Android app](https://github.com/abdelrahmanzaher74/MedicalCenterSystem/releases/latest)**
 
 > This is a demo. Every person in it is made up, and other visitors can see what you type, so do not enter real details.
-> The website runs on a free server that sleeps when nobody uses it. The first visit after that can take a minute or more.
+> The website runs on a free server that sleeps when nobody uses it. The first visit after that can take a minute.
 
 ![The day at reception](images/dashboard.jpg)
 
@@ -56,7 +56,7 @@ The app never talks to the database. Both doors lead to the same services, so a 
 | Website and API | Java 17, Jakarta Servlets, JSP, Hibernate, Tomcat inside the program, Maven |
 | Database | PostgreSQL on Neon. H2 in memory when you run it at home |
 | Android app | Kotlin, Jetpack Compose, coroutines, OkHttp, Android 8 and later |
-| Hosting | Docker on Render, free plan |
+| Hosting | Docker on Railway, free plan |
 | Tests | JUnit, a real PostgreSQL inside the tests, Robolectric, an Android emulator on GitHub Actions |
 
 Some decisions worth a look:
@@ -65,7 +65,7 @@ Some decisions worth a look:
 - **A page is closed unless it is opened for a role** ([SecurityFilter](src/main/java/com/medical/web/SecurityFilter.java)). A forgotten page is locked, not public.
 - **Passwords are hashed with bcrypt, sign-ins are random tokens.** The database keeps only the token's hash. On the phone the token is encrypted with a key from the phone's key store.
 - **The app expects a sleeping server.** It wakes the site before it sends a change, explains the wait, and never sends a booking twice ([Api.kt](android/app/src/main/kotlin/Api.kt)).
-- **The pages and Java's classes are prepared while the Docker image is built**, because the free host gives a tenth of a processor.
+- **The pages and Java's classes are prepared while the Docker image is built**, because the free host stops the site when nobody uses it, and the next visitor waits for the start.
 
 ## Project structure
 
@@ -102,6 +102,15 @@ Settings come from environment variables:
 | `DEMO` | `true` adds the made-up people and the demo buttons |
 | `PORT` | 8080 if empty |
 | `CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address |
+
+## Put it online
+
+The website runs on [Railway](https://railway.com) from the `Dockerfile`, and its database is on [Neon](https://neon.com). Both are free and need no card.
+
+1. Make a database on Neon and copy its address.
+2. Make a Railway service from this repository, and give it `DATABASE_URL`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `DEMO` and `CLIENT_IP_HEADER` = `X-Real-IP`. The site makes its tables by itself.
+3. In the service's settings, use `/health` as the health check, turn on Serverless, and generate a domain.
+4. Put the domain in [android/gradle.properties](android/gradle.properties), so the app finds the site.
 
 ## Tests
 
