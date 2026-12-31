@@ -71,12 +71,12 @@ check("signed-out visitors go to the sign-in page", nobody.open("patients")[1].s
 check("a wrong password is refused", nobody.open("login", username="demo-patient", password="wrong")[0] == 401)
 
 PAGES = {
-    "patient": {"my": "Book a visit"},
-    "doctor": {"schedule": "My schedule", "blood": "AB+"},
-    "reception": {"dashboard": "visits today", "appointments": "Appointments", "patients": "أحمد محمود", "patient?id=4": "Laila Mostafa", "doctors": "Pediatrics", "blood": "AB+"},
+    "patient": {"my": "Book a visit", "bills": "EGP"},
+    "doctor": {"schedule": "My schedule", "operations": "My operations", "blood": "AB+"},
+    "reception": {"dashboard": "visits today", "appointments": "Appointments", "patients": "أحمد محمود", "patient?id=4": "Laila Mostafa", "doctors": "Pediatrics", "blood": "AB+", "operations": "Room 2", "bills": "EGP"},
     "admin": {"dashboard": "visits today", "patient?id=4": "Hypertension", "staff": "Karim Fathy", "equipment": "Ultrasound", "maintenance": "Calibration", "reports": "Dr. Omar Nabil"},
 }
-CLOSED = {"patient": ["patients", "schedule", "reports"], "doctor": ["patients", "staff", "my"], "reception": ["staff", "reports", "accounts"], "admin": ["accounts"]}
+CLOSED = {"patient": ["patients", "schedule", "reports", "operations"], "doctor": ["patients", "staff", "my", "bills"], "reception": ["staff", "reports", "accounts"], "admin": ["accounts"]}
 visitors = {}
 for role, pages in PAGES.items():
     visitors[role] = Visitor().sign_in(role)
@@ -86,12 +86,17 @@ for role, pages in PAGES.items():
     for path in CLOSED[role]:
         check(f"{role} cannot open {path}", visitors[role].open(path)[0] == 403)
 
+arabic = Visitor()
+arabic.open("language", to="ar", back="login")
+arabic.sign_in("reception")
+check("the site also speaks Arabic", 'dir="rtl"' in arabic.open("operations")[2] and "العمليات" in arabic.open("operations")[2])
 check("reception does not see what the patient suffers from", "Hypertension" not in visitors["reception"].open("patient?id=4")[2])
 
 status, answer = api("POST", "login", body={"username": "demo-doctor", "password": "Demo123"})
 doctor = answer.get("token")
 check("the app signs in as a doctor", status == 200 and answer["me"]["role"] == "DOCTOR", answer)
 check("the app reads the doctor's day", api("GET", "schedule", doctor)[0] == 200)
+check("the app reads the doctor's operations", len(api("GET", "operations", doctor)[1]) > 0)
 check("the API is closed without a sign-in", api("GET", "schedule")[0] == 401)
 
 if not LOOK:
@@ -119,6 +124,17 @@ if not LOOK:
     check("reception sees the booking on the website", "Visitor" in visitors["reception"].open(f"appointments?day={day}")[2])
     check("the doctor sees it in the app", "Visitor" in [v["patient"] for v in api("GET", f"schedule?date={day}", doctor)[1]])
     check("a patient cannot call the doctor's side", api("GET", "schedule", patient)[0] == 403)
+    patient_id = next(v["patientId"] for v in api("GET", f"schedule?date={day}", doctor)[1] if v["patient"] == "Visitor")
+    status, asked = api("POST", "operations", doctor, {"patientId": patient_id, "name": "Made-up operation", "minutes": 60})
+    check("the doctor asks for an operation in the app", status == 200, asked)
+    at = day + datetime.timedelta(days=100)
+    where = visitors["reception"].open("operations", action="plan", plan=asked["id"], day=at, at="06:00", roomId="1", minutes="60", price="700", instructions="Come early")
+    check("reception plans it on the website", where[0] == 200, where[2][-400:])
+    mine = [o for o in api("GET", "operations", patient)[1] if o["id"] == asked["id"]][0]
+    check("the patient sees its time in the app", mine["startsAt"] == f"{at}T06:00:00" and mine["instructions"] == "Come early", mine)
+    check("the patient gets the bill", [b["left"] for b in api("GET", "bills", patient)[1]] == [700])
+    check("the doctor cannot cancel what reception planned", api("POST", f"operations/{asked['id']}/cancel", doctor)[0] == 409)
+    check("reception cancels it", visitors["reception"].open("operations", action="cancel", id=asked["id"])[0] == 200 and api("GET", "bills", patient)[1] == [])
     check("the patient cancels", api("POST", f"appointments/{booked.get('id')}/cancel", patient)[0] == 200)
     check("the time is free again", slots[0] in api("GET", f"doctors/{card['id']}/slots?date={day}", patient)[1])
     api("POST", "logout", patient)

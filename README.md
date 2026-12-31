@@ -1,17 +1,21 @@
 # Medical Center System
 
-A medical center on one website and one Android app. Patients book visits, doctors see their day and write in the files of their patients, and reception and the admin run the rest.
+A medical center on one website and one Android app. Patients book visits and see their prescriptions and bills, doctors see their day and do their operations, and reception and the admin run the rest. In English and Arabic.
 
 **[Open the website](https://medical-center-demo.up.railway.app)** · **[Download the Android app](https://github.com/abdelrahmanzaher74/MedicalCenterSystem/releases/latest)**
 
 > This is a demo. Every person in it is made up, and other visitors can see what you type, so do not enter real details.
 > The website runs on a free server that sleeps when nobody uses it. The first visit after that takes a few seconds longer.
 
-![The day at reception](images/dashboard.jpg)
+![Reception plans an operation on the day board](images/operations.png)
 
-| Book a visit | The patient's visits | The doctor's day | In Arabic |
+| The day at reception | In Arabic |
+|---|---|
+| ![The day board of the doctors](images/dashboard.png) | ![The same page in Arabic](images/dashboard-ar.png) |
+
+| The waiting line | A bill | The doctor writes | The doctor's day in Arabic |
 |---|---|---|---|
-| <img src="images/app-times.png" width="200" alt="Free times with a doctor"> | <img src="images/app-appointments.png" width="200" alt="Visits coming up and earlier"> | <img src="images/app-schedule.png" width="200" alt="The doctor's visits today"> | <img src="images/app-schedule-ar.png" width="200" alt="The doctor's day in Arabic"> |
+| <img src="images/app-waiting.png" width="200" alt="Three patients before you"> | <img src="images/app-bills.png" width="200" alt="The patient's bills"> | <img src="images/app-visit.png" width="200" alt="A prescription in a visit"> | <img src="images/app-schedule-ar.png" width="200" alt="The doctor's day in Arabic"> |
 
 ## Try it
 
@@ -36,10 +40,12 @@ docker run --rm -p 8080:8080 medical-center
 
 | Role | On the website | In the app |
 |---|---|---|
-| Patient | Sign up, see free times, book, cancel | The same |
-| Doctor | See the day, mark a visit as done or missed, write a note, open the files of their own patients, change diseases | The same |
-| Reception | Add and edit patients, book and cancel for them, see today | |
+| Patient | Sign up, see free times, book, cancel. See the place in the waiting line, prescriptions to print, operations with their instructions, and bills | The same, without printing |
+| Doctor | See the day, call the next patient in, write the prescription and a note, open the files of their own patients, change diseases. Ask for an operation, start it, end it with a report | The same |
+| Reception | Plan the operating rooms on a day board, book and cancel visits, say who arrived, take payments and give them back, add and edit patients | |
 | Admin | All of that, plus doctors and their hours, staff, equipment, maintenance, reports and accounts | |
+
+An operation goes through four hands. The doctor asks for it, reception gives it a room, a time and a price, the patient reads when to come and what to do before it, and the doctor starts it and writes the report. The site refuses a time when the room, the doctor or the patient is busy, and it takes the doctor's free visits away for as long as the operation lasts.
 
 ## How it is built
 
@@ -62,6 +68,9 @@ The app never talks to the database. Both doors lead to the same services, so a 
 Some decisions worth a look:
 
 - **Two people cannot take the same time.** The database itself refuses the second booking, so it holds even when both arrive at the same moment (`one_patient_per_slot` in [schema.sql](src/main/resources/db/schema.sql)).
+- **A room, a doctor and a patient are never in two places.** Planning an operation and booking a visit lock the same rows in the same order, so two people at two desks cannot plan over each other ([OperationService](src/main/java/com/medical/service/OperationService.java)).
+- **Everyone reads only their part.** Reception sees no notes, prescriptions or diseases. Patients never get the doctor's notes or the report of an operation, on the site or through the API.
+- **Two languages from one set of pages.** The pages are written in English and [ar.txt](src/main/resources/ar.txt) holds the Arabic. A test fails when a text has no translation.
 - **A page is closed unless it is opened for a role** ([SecurityFilter](src/main/java/com/medical/web/SecurityFilter.java)). A forgotten page is locked, not public.
 - **Passwords are hashed with bcrypt, sign-ins are random tokens.** The database keeps only the token's hash. On the phone the token is encrypted with a key from the phone's key store.
 - **The app expects a sleeping server.** It wakes the site before it sends a change, explains the wait, and never sends a booking twice ([Api.kt](android/app/src/main/kotlin/Api.kt)).
@@ -73,9 +82,9 @@ Some decisions worth a look:
 src/main/java/com/medical/
 ├── web/       Pages of the website, one class each
 ├── api/       The calls of the Android app
-├── service/   The rules: booking, files, accounts, reports
+├── service/   The rules: booking, operations, bills, files, accounts, reports
 ├── model/     Tables as Java classes
-└── util/      Database, settings, passwords
+└── util/      Database, languages, settings, passwords
 src/main/webapp/       JSP pages, CSS and JavaScript
 src/main/resources/db/ Tables and demo data
 src/test/              Tests on a real PostgreSQL
@@ -119,9 +128,14 @@ GitHub runs all of these on every push: the website's tests on a real PostgreSQL
 ## Current limitations
 
 - There is no "forgot my password" page.
-- Departments, services and payment methods are fixed lists.
-- The app shows names and specializations as they are in the database, so they stay in English when the app is in Arabic.
+- Departments, services, operating rooms and payment methods are fixed lists.
+- Reception writes down the money it takes. There is no online payment.
+- Only the made-up records have an Arabic version. What people type stays in the language they typed it in.
 - The app needs a connection. It does not keep visits for later.
+
+## Fonts and icons
+
+The website and the app use [IBM Plex Sans Arabic](https://github.com/IBM/plex) (SIL Open Font License) and [Tabler Icons](https://tabler.io/icons) (MIT). Their licences are in [licenses.txt](src/main/webapp/assets/licenses.txt).
 
 ## Team
 
