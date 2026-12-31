@@ -2,6 +2,7 @@ package com.medical;
 
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import com.medical.util.Migrations;
 import io.zonky.test.db.postgres.embedded.EmbeddedPostgres;
 import java.io.File;
 import java.net.URI;
@@ -12,6 +13,9 @@ import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.charset.StandardCharsets;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -34,6 +38,7 @@ public final class Site {
         }
         try {
             EmbeddedPostgres postgres = EmbeddedPostgres.start();
+            makeTheFirstVersion(postgres);
             System.setProperty("DATABASE_URL", "postgresql://postgres:postgres@localhost:" + postgres.getPort() + "/postgres");
             System.setProperty("DEMO", "true");
             System.setProperty("CLIENT_IP_HEADER", "X-Test-Visitor");
@@ -43,6 +48,19 @@ public final class Site {
             port = Main.start(0, new File("src/main/webapp"), new File("target/classes")).getConnector().getLocalPort();
         } catch (Exception e) {
             throw new IllegalStateException("Could not start the site", e);
+        }
+    }
+
+    /** Like the database online: made by the first version, and a visitor already booked in it. Starting the site brings it up to date. */
+    private static void makeTheFirstVersion(EmbeddedPostgres postgres) throws SQLException {
+        try (Connection connection = postgres.getPostgresDatabase().getConnection(); Statement sql = connection.createStatement()) {
+            Migrations.runFile(sql, "schema.sql");
+            sql.execute("CREATE TABLE Schema_history (File_name VARCHAR(100) PRIMARY KEY)");
+            sql.execute("INSERT INTO Schema_history VALUES ('schema.sql')");
+            Migrations.runFile(sql, "demo.sql");
+            sql.execute("INSERT INTO Patient (Patient_id, Patient_Name) VALUES (90, 'Older Visitor')");
+            sql.execute("INSERT INTO Appointment (Starts_at, Status, Active_slot, Doctor_note, Doctor_id, Patient_id, Method_id)"
+                    + " VALUES ('2026-12-30 10:00', 'DONE', '2026-12-30 10:00', 'An older note', 2, 90, 1)");
         }
     }
 
@@ -65,6 +83,11 @@ public final class Site {
             request.header("Authorization", "Bearer " + token);
         }
         return send(request);
+    }
+
+    /** Reads from the API like a phone in Arabic. */
+    public static Answer arabicApi(String token, String path) {
+        return send(request("/api/v1/" + path).GET().header("Accept-Language", "ar").header("Authorization", "Bearer " + token));
     }
 
     public static String token(String username, String password) {
@@ -95,6 +118,11 @@ public final class Site {
             request.header("Cookie", "medical_center=" + token);
         }
         return send(request);
+    }
+
+    /** The same page for a visitor whose browser asks for Arabic. */
+    public static Answer arabicPage(String token, String path) {
+        return send(request("/" + path).GET().header("Accept-Language", "ar-EG,ar;q=0.9,en;q=0.5").header("Cookie", "medical_center=" + token));
     }
 
     public static Answer form(String token, String path, Map<String, String> fields) {

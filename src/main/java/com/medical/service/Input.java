@@ -28,7 +28,7 @@ public final class Input {
         }
         value = value.strip();
         if (value.length() > maxLength) {
-            throw Problem.invalid(label(field) + " is too long. The limit is " + maxLength + " characters");
+            throw Problem.invalid("{0} is too long. The limit is {1} characters", label(field), maxLength);
         }
         return value;
     }
@@ -48,25 +48,25 @@ public final class Input {
         if (value == null) {
             return null;
         }
-        throw Problem.invalid("Choose " + label(field).toLowerCase() + " from the list");
+        throw Problem.invalid("Choose one from the list: {0}", label(field));
     }
 
     public String phone(String field) {
-        return matching(field, 15, "\\+?[0-9]{7,14}", "needs 7 to 14 digits");
+        return matching(field, 15, "\\+?[0-9]{7,14}", "{0} needs 7 to 14 digits");
     }
 
     public String email(String field) {
-        return matching(field, 150, "[^@\\s]+@[^@\\s]+\\.[^@\\s]+", "is not a valid address");
+        return matching(field, 150, "[^@\\s]+@[^@\\s]+\\.[^@\\s]+", "{0} is not a valid address");
     }
 
     public String ssn(String field) {
-        return matching(field, 14, "[0-9]{9,14}", "needs 9 to 14 digits");
+        return matching(field, 14, "[0-9]{9,14}", "{0} needs 9 to 14 digits");
     }
 
     private String matching(String field, int maxLength, String pattern, String rule) {
         String value = optional(field, maxLength);
         if (value != null && !value.matches(pattern)) {
-            throw Problem.invalid(label(field) + " " + rule);
+            throw Problem.invalid(rule, label(field));
         }
         return value;
     }
@@ -82,7 +82,7 @@ public final class Input {
     public LocalDate optionalDate(String field) {
         LocalDate date = parse(field, LocalDate::parse);
         if (date != null && (date.getYear() < 1900 || date.getYear() > 2200)) {
-            throw Problem.invalid(label(field) + " is not a real date");
+            throw Problem.invalid("{0} is not a real date", label(field));
         }
         return date;
     }
@@ -94,7 +94,7 @@ public final class Input {
     public LocalDate pastDate(String field) {
         LocalDate date = optionalDate(field);
         if (date != null && date.isAfter(Clinic.today())) {
-            throw Problem.invalid(label(field) + " is in the future");
+            throw Problem.invalid("{0} is in the future", label(field));
         }
         return date;
     }
@@ -110,14 +110,14 @@ public final class Input {
     public BigDecimal money(String field) {
         BigDecimal amount = parse(field, BigDecimal::new);
         if (amount != null && (amount.signum() < 0 || amount.compareTo(new BigDecimal("99999999")) > 0 || amount.stripTrailingZeros().scale() > 2)) {
-            throw Problem.invalid(label(field) + " is not a valid amount");
+            throw Problem.invalid("{0} is not a valid amount", label(field));
         }
         return amount;
     }
 
     public <T> T required(String field, T value) {
         if (value == null) {
-            throw Problem.invalid(label(field) + " is required");
+            throw Problem.invalid("{0} is required", label(field));
         }
         return value;
     }
@@ -127,7 +127,7 @@ public final class Input {
         try {
             return value == null ? null : parser.apply(value);
         } catch (NumberFormatException | DateTimeParseException e) {
-            throw Problem.invalid(label(field) + " is not valid");
+            throw Problem.invalid("{0} is not valid", label(field));
         }
     }
 

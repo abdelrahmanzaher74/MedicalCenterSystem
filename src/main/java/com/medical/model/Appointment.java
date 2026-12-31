@@ -10,8 +10,13 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /** A visit of a patient to a doctor. */
 @Entity
@@ -36,6 +41,17 @@ public class Appointment {
 
     @Column(name = "Doctor_note")
     private String note;
+
+    /** When the patient reached the center, and when the doctor called them in. Between the two they wait. */
+    @Column(name = "Arrived_at")
+    private LocalDateTime arrivedAt;
+
+    @Column(name = "Called_at")
+    private LocalDateTime calledAt;
+
+    @OneToMany(mappedBy = "visit")
+    @OrderBy("id")
+    private List<Medicine> medicines = new ArrayList<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "Service_id")
@@ -73,6 +89,40 @@ public class Appointment {
 
     public void setNote(String note) {
         this.note = note;
+    }
+
+    public void setArrivedAt(LocalDateTime arrivedAt) {
+        this.arrivedAt = arrivedAt;
+    }
+
+    public void setCalledAt(LocalDateTime calledAt) {
+        this.calledAt = calledAt;
+    }
+
+    public LocalDateTime getArrivedAt() {
+        return arrivedAt;
+    }
+
+    public LocalDateTime getCalledAt() {
+        return calledAt;
+    }
+
+    public boolean isWaiting() {
+        return status == AppointmentStatus.BOOKED && arrivedAt != null && calledAt == null;
+    }
+
+    public boolean isInside() {
+        return status == AppointmentStatus.BOOKED && calledAt != null;
+    }
+
+    /** Only filled when the query asked for the medicines. */
+    public List<Medicine> getMedicines() {
+        return medicines;
+    }
+
+    /** The visit, and the service if there is one. */
+    public BigDecimal getPrice() {
+        return service == null ? doctor.getPrice() : doctor.getPrice().add(service.getPrice());
     }
 
     public Integer getId() {

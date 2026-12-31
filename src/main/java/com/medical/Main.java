@@ -105,7 +105,7 @@ public final class Main {
         String login = "{\"username\":\"demo-reception\",\"password\":\"Demo123\"}";
         String token = visitor.send(HttpRequest.newBuilder(URI.create(site + "/api/v1/login"))
                 .POST(HttpRequest.BodyPublishers.ofString(login)).build(), BodyHandlers.ofString()).body().split("\"")[3];
-        for (String page : new String[]{"login", "dashboard", "patients", "appointments?patientId=1&doctorId=1", "assets/site.css"}) {
+        for (String page : new String[]{"login", "dashboard", "operations", "patients", "appointments?patientId=1&doctorId=1", "assets/site.css"}) {
             int status = visitor.send(HttpRequest.newBuilder(URI.create(site + "/" + page))
                     .header("Cookie", "medical_center=" + token).build(), BodyHandlers.discarding()).statusCode();
             if (status >= 400) {

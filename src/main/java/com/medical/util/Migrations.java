@@ -18,7 +18,7 @@ import javax.sql.DataSource;
  */
 public final class Migrations {
 
-    private static final List<String> FILES = List.of("schema.sql");
+    private static final List<String> FILES = List.of("schema.sql", "operations.sql");
     private static final Logger LOG = Logger.getLogger(Migrations.class.getName());
 
     private Migrations() {

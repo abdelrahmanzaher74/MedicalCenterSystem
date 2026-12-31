@@ -11,6 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.medical.Site.Answer;
+import com.medical.model.Appointment;
+import com.medical.model.Doctor;
+import com.medical.model.Operation;
+import com.medical.model.Patient;
+import com.medical.model.PaymentMethod;
+import com.medical.model.SignedIn;
+import com.medical.service.AccountService;
+import com.medical.service.AppointmentService;
+import com.medical.service.OperationService;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -176,6 +185,98 @@ class ApiTest {
     }
 
     @Test
+    void theDoctorCallsThePatientAndPrescribes() {
+        String patient = newPatient("Waits Outside");
+        String doctor = demo("doctor");
+        int patientId = com.medical.service.PatientService.search("waits outside").get(0).getId();
+        // Hours outside the clinic, so they never meet the visits of the demo
+        int visit = visitToday(patientId, 2);
+        newPatient("Came First");
+        int before = visitToday(com.medical.service.PatientService.search("came first").get(0).getId(), 1);
+        assertTrue(find(api(patient, "GET", "appointments", null), visit).get("place") == null);
+        assertEquals("not_here", api(doctor, "POST", "appointments/" + visit + "/call", null).code());
+        SignedIn reception = AccountService.whoHas(demo("reception"));
+        AppointmentService.setArrived(reception, visit, true);
+        AppointmentService.setArrived(reception, before, true);
+        JsonObject waiting = find(api(patient, "GET", "appointments", null), visit);
+        assertEquals("WAITING", waiting.get("place").getAsString());
+        assertEquals(1, waiting.get("ahead").getAsInt());
+        assertEquals(200, api(doctor, "POST", "appointments/" + before + "/call", null).status());
+        assertEquals(0, find(api(patient, "GET", "appointments", null), visit).get("ahead").getAsInt());
+        assertEquals(200, api(doctor, "POST", "appointments/" + visit + "/call", null).status());
+        assertEquals("INSIDE", find(api(doctor, "GET", "schedule", null), visit).get("place").getAsString());
+
+        String medicines = "appointments/" + visit + "/medicines";
+        assertEquals("invalid", api(doctor, "POST", medicines, "{\"name\":\"No dose\"}").code());
+        assertEquals(200, api(doctor, "POST", medicines, "{\"name\":\"Made-up tablets\",\"dose\":\"1 a day\",\"howLong\":\"5 days\"}").status());
+        assertEquals(200, api(doctor, "POST", medicines, "{\"name\":\"By mistake\",\"dose\":\"1 a day\"}").status());
+        JsonArray list = find(api(doctor, "GET", "schedule", null), visit).getAsJsonArray("medicines");
+        assertEquals(200, api(doctor, "DELETE", medicines + "/" + list.get(1).getAsJsonObject().get("id").getAsInt(), null).status());
+        assertEquals(200, api(doctor, "POST", "appointments/" + visit + "/result", "{\"result\":\"DONE\",\"note\":\"Private\"}").status());
+        JsonObject done = find(api(patient, "GET", "appointments", null), visit);
+        assertEquals(1, done.getAsJsonArray("medicines").size());
+        assertFalse(done.toString().contains("Private"));
+        JsonObject bill = api(patient, "GET", "bills", null).json().getAsJsonArray().get(0).getAsJsonObject();
+        assertEquals(500, bill.get("left").getAsInt());
+    }
+
+    private static int visitToday(int patientId, int hour) {
+        return com.medical.util.Database.call(em -> {
+            Appointment visit = new Appointment(em.find(Patient.class, patientId), em.find(Doctor.class, SARA), TODAY.atTime(hour, 0), null, em.find(PaymentMethod.class, 1));
+            em.persist(visit);
+            return visit.getId();
+        });
+    }
+
+    @Test
+    void anOperationInTheApp() {
+        String patient = newPatient("Has An Operation");
+        String doctor = demo("doctor");
+        int patientId = com.medical.service.PatientService.search("has an operation").get(0).getId();
+        String ask = "{\"patientId\":\"" + patientId + "\",\"name\":\"Made-up operation\",\"minutes\":\"60\",\"urgent\":\"true\",\"note\":\"Private wish\"}";
+        assertEquals("not_found", api(doctor, "POST", "operations", ask).code(), "not a patient of this doctor yet");
+        book(patient, SARA, freeTime(patient, SARA, 12));
+        int id = id(api(doctor, "POST", "operations", ask));
+        JsonObject asked = find(api(patient, "GET", "operations", null), id);
+        assertEquals("REQUESTED", asked.get("status").getAsString());
+        assertFalse(asked.toString().contains("Private wish"));
+        assertTrue(find(api(doctor, "GET", "operations", null), id).get("urgent").getAsBoolean());
+        assertEquals("not_planned", api(doctor, "POST", "operations/" + id + "/start", null).code());
+
+        SignedIn reception = AccountService.whoHas(demo("reception"));
+        OperationService.plan(reception, id, new OperationService.Plan(TODAY.plusDays(33).atTime(6, 0), 60, 3, new java.math.BigDecimal("900"), "Come early"));
+        JsonObject planned = find(api(patient, "GET", "operations", null), id);
+        assertEquals("Come early", planned.get("instructions").getAsString());
+        assertEquals("Room 3", planned.get("room").getAsString());
+        assertEquals("too_early", api(doctor, "POST", "operations/" + id + "/start", null).code());
+        assertEquals("not_planned", api(doctor, "POST", "operations/" + id + "/cancel", null).code(), "reception planned it, so they cancel it");
+        String bill = api(patient, "GET", "bills", null).body();
+        assertTrue(bill.contains("Made-up operation") && bill.contains("900"), bill);
+        assertTrue(api(doctor, "GET", "patients/" + patientId, null).body().contains("Made-up operation"));
+
+        // It is the day now
+        com.medical.util.Database.run(em -> {
+            Operation operation = em.find(Operation.class, id);
+            operation.plan(TODAY.atTime(0, 0), 60, operation.getRoom(), operation.getPrice(), null);
+        });
+        assertEquals(200, api(doctor, "POST", "operations/" + id + "/start", null).status());
+        assertEquals("RUNNING", find(api(patient, "GET", "operations", null), id).get("status").getAsString());
+        assertEquals(200, api(doctor, "POST", "operations/" + id + "/finish", "{\"report\":\"Went well\"}").status());
+        assertEquals("Went well", find(api(doctor, "GET", "operations", null), id).get("report").getAsString());
+        assertFalse(api(patient, "GET", "operations", null).body().contains("Went well"), "the report is for the doctor");
+    }
+
+    @Test
+    void theDemoRecordsComeInTheLanguageOfThePhone() {
+        String patient = demo("patient");
+        assertTrue(api(patient, "GET", "doctors", null).body().contains("Dr. Sara Adel"));
+        String arabic = Site.arabicApi(patient, "doctors").body();
+        assertTrue(arabic.contains("د. سارة عادل"), arabic);
+        assertFalse(arabic.contains("Dr. "), arabic);
+        assertFalse(Site.arabicApi(demo("doctor"), "diseases").body().matches("(?s).*\"name\":\"[A-Z].*"));
+    }
+
+    @Test
     void theDoctorCannotFinishAVisitOnAnotherDay() {
         String patient = newPatient("Made Up");
         int id = id(book(patient, SARA, freeTime(patient, SARA, 11)));
@@ -186,8 +287,10 @@ class ApiTest {
     void everyCallChecksTheRole() {
         String patient = demo("patient");
         String doctor = demo("doctor");
-        List<String> forPatients = List.of("GET doctors", "GET doctors/1/slots?date=2027-01-01", "GET appointments", "POST appointments", "POST appointments/1/cancel");
-        List<String> forDoctors = List.of("GET schedule", "GET patients/1", "GET diseases", "POST appointments/1/result", "PUT patients/1/diseases/1", "DELETE patients/1/diseases/1");
+        List<String> forPatients = List.of("GET doctors", "GET doctors/1/slots?date=2027-01-01", "GET appointments", "POST appointments", "POST appointments/1/cancel", "GET bills");
+        List<String> forDoctors = List.of("GET schedule", "GET patients/1", "GET diseases", "POST appointments/1/result", "PUT patients/1/diseases/1", "DELETE patients/1/diseases/1",
+                "POST appointments/1/call", "POST appointments/1/medicines", "DELETE appointments/1/medicines/1",
+                "POST operations", "POST operations/1/cancel", "POST operations/1/start", "POST operations/1/finish");
         for (String call : forPatients) {
             assertRefused(call, doctor);
         }

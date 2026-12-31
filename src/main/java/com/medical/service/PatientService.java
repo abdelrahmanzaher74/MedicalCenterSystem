@@ -2,6 +2,7 @@ package com.medical.service;
 
 import com.medical.model.BloodType;
 import com.medical.model.Disease;
+import com.medical.model.OperationStatus;
 import com.medical.model.Patient;
 import com.medical.model.Role;
 import com.medical.model.SignedIn;
@@ -32,7 +33,7 @@ public final class PatientService {
     }
 
     /**
-     * Opens a patient's file with the diseases. A doctor can open it only after the patient booked with them.
+     * Opens a patient's file with the diseases. A doctor can open it only after the patient booked with them, or for an operation of theirs.
      * For everyone else who should not see it, it does not exist.
      */
     public static Patient open(SignedIn me, int patientId) {
@@ -46,13 +47,15 @@ public final class PatientService {
         });
     }
 
-    private static boolean maySee(EntityManager em, SignedIn me, int patientId) {
+    static boolean maySee(EntityManager em, SignedIn me, int patientId) {
         return switch (me.role()) {
             case ADMIN, RECEPTION -> true;
             case PATIENT -> me.patientId() == patientId;
             case DOCTOR -> em.createQuery("SELECT COUNT(a) FROM Appointment a WHERE a.patient.id = :patient AND a.doctor.id = :doctor"
                             + " AND a.activeSlot IS NOT NULL", Long.class)
-                    .setParameter("patient", patientId).setParameter("doctor", me.doctorId()).getSingleResult() > 0;
+                    .setParameter("patient", patientId).setParameter("doctor", me.doctorId()).getSingleResult() > 0
+                    || em.createQuery("SELECT COUNT(o) FROM Operation o WHERE o.patient.id = :patient AND o.doctor.id = :doctor AND o.status <> :cancelled", Long.class)
+                    .setParameter("patient", patientId).setParameter("doctor", me.doctorId()).setParameter("cancelled", OperationStatus.CANCELLED).getSingleResult() > 0;
         };
     }
 

@@ -9,6 +9,7 @@
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         <class>com.medical.model.Account</class>
         <class>com.medical.model.Appointment</class>
+        <class>com.medical.model.Bill</class>
         <class>com.medical.model.BloodType</class>
         <class>com.medical.model.Department</class>
         <class>com.medical.model.Disease</class>
@@ -18,7 +19,11 @@
         <class>com.medical.model.Maintenance</class>
         <class>com.medical.model.MaintenanceCompany</class>
         <class>com.medical.model.MedicalService</class>
+        <class>com.medical.model.Medicine</class>
+        <class>com.medical.model.OperatingRoom</class>
+        <class>com.medical.model.Operation</class>
         <class>com.medical.model.Patient</class>
+        <class>com.medical.model.Payment</class>
         <class>com.medical.model.PaymentMethod</class>
         <class>com.medical.model.SignInToken</class>
         <class>com.medical.model.Staff</class>

@@ -7,6 +7,7 @@ import com.medical.service.CenterService;
 import com.medical.service.DoctorService;
 import com.medical.service.Input;
 import com.medical.service.Problem;
+import com.medical.util.Words;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -32,7 +33,7 @@ public class DoctorsPage extends Page {
         request.setAttribute("doctors", DoctorService.all());
         request.setAttribute("departments", CenterService.departments());
         Map<Integer, String> week = new LinkedHashMap<>();
-        WEEK.forEach(day -> week.put(day.getValue(), day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)));
+        WEEK.forEach(day -> week.put(day.getValue(), Words.t(day.getDisplayName(TextStyle.FULL, Locale.ENGLISH))));
         request.setAttribute("week", week);
         Integer edit = fromAddress(() -> new Input(request::getParameter).optionalId("edit"), null);
         if (edit != null) {
@@ -60,7 +61,7 @@ public class DoctorsPage extends Page {
             if (start != null && end != null && start.isBefore(end)) {
                 hours.add(new DoctorHours(0, day.getValue(), start, end));
             } else if (start != null || end != null) {
-                throw Problem.invalid("On " + day.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + " the start must be before the end. Leave both empty for a day off");
+                throw Problem.invalid("On {0} the start must be before the end. Leave both empty for a day off", day.getDisplayName(TextStyle.FULL, Locale.ENGLISH));
             }
         }
         DoctorService.save(form.optionalId("id"), new DoctorService.Details(form.text("name", 60), form.required("ssn", form.ssn("ssn")),

@@ -2,19 +2,18 @@ package com.medical.service;
 
 import com.medical.model.AppointmentStatus;
 import com.medical.util.Database;
+import com.medical.util.Words;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 /** Numbers for the dashboard and the reports page. */
 public final class ReportService {
-
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("EEE d MMM", Locale.ENGLISH);
 
     /** One bar of a chart. Percent is its length next to the longest bar. */
     public record Bar(String name, long count, int percent) {
@@ -37,7 +36,7 @@ public final class ReportService {
     public static Map<String, Long> totals() {
         return Database.call(em -> {
             Map<String, Long> totals = new LinkedHashMap<>();
-            for (String entity : List.of("Patient", "Doctor", "Appointment", "Staff", "Equipment")) {
+            for (String entity : List.of("Patient", "Doctor", "Appointment", "Operation", "Staff", "Equipment")) {
                 totals.put(entity, em.createQuery("SELECT COUNT(x) FROM " + entity + " x", Long.class).getSingleResult());
             }
             return totals;
@@ -55,8 +54,9 @@ public final class ReportService {
                         .setParameter("from", today.minusDays(7).atStartOfDay()).setParameter("to", today.plusDays(8).atStartOfDay())
                         .setParameter("cancelled", AppointmentStatus.CANCELLED).getResultList())
                 .forEach(at -> perDay.merge(at.toLocalDate(), 1L, Long::sum));
+        DateTimeFormatter format = DateTimeFormatter.ofPattern(Words.isArabic() ? "EEEE d MMMM" : "EEE d MMM", Words.locale());
         List<Object[]> rows = new ArrayList<>();
-        perDay.forEach((day, count) -> rows.add(new Object[]{DAY.format(day), count}));
+        perDay.forEach((day, count) -> rows.add(new Object[]{format.format(day), count}));
         return bars(rows);
     }
 
@@ -66,6 +66,28 @@ public final class ReportService {
 
     public static List<Bar> commonDiseases() {
         return query("SELECT d.name, COUNT(p) FROM Patient p JOIN p.diseases d GROUP BY d.id, d.name ORDER BY COUNT(p) DESC");
+    }
+
+    // ---------- Money ----------
+
+    /** What the center took in the last 30 days, without the money it gave back. */
+    public static BigDecimal income(LocalDate today) {
+        return Database.call(em -> em.createQuery("SELECT COALESCE(SUM(p.amount), 0) FROM Payment p WHERE p.returnedAt IS NULL AND p.paidAt >= :from", BigDecimal.class)
+                .setParameter("from", today.minusDays(29).atStartOfDay()).getSingleResult());
+    }
+
+    public static List<Bar> incomePerDoctor(LocalDate today) {
+        Map<String, BigDecimal> perDoctor = new LinkedHashMap<>();
+        Database.call(em -> em.createQuery("SELECT COALESCE(vd.name, od.name), SUM(p.amount) FROM Payment p JOIN p.bill b"
+                                + " LEFT JOIN b.visit v LEFT JOIN v.doctor vd LEFT JOIN b.operation o LEFT JOIN o.doctor od"
+                                + " WHERE p.returnedAt IS NULL AND p.paidAt >= :from GROUP BY COALESCE(vd.name, od.name) ORDER BY SUM(p.amount) DESC", Object[].class)
+                        .setParameter("from", today.minusDays(29).atStartOfDay()).setMaxResults(8).getResultList())
+                .forEach(row -> perDoctor.put((String) row[0], (BigDecimal) row[1]));
+        return bars(perDoctor.entrySet().stream().map(e -> new Object[]{e.getKey(), e.getValue().longValue()}).toList());
+    }
+
+    public static List<Bar> commonOperations() {
+        return query("SELECT o.name, COUNT(o) FROM Operation o WHERE o.status = com.medical.model.OperationStatus.DONE GROUP BY o.name ORDER BY COUNT(o) DESC");
     }
 
     private static List<Bar> query(String query) {

@@ -1,15 +1,18 @@
 package com.medical.api;
 
 import com.medical.model.AppointmentStatus;
+import com.medical.model.OperationStatus;
 import com.medical.model.Role;
 import com.medical.model.SignedIn;
 import com.medical.service.AccountService;
 import com.medical.service.AppointmentService;
+import com.medical.service.BillService;
 import com.medical.service.Clinic;
 import com.medical.service.DemoData;
 import com.medical.service.DoctorService;
 import com.medical.service.FrontDoor;
 import com.medical.service.Input;
+import com.medical.service.OperationService;
 import com.medical.service.PatientService;
 import com.medical.service.Problem;
 import com.medical.web.Browser;
@@ -115,6 +118,19 @@ public class ApiServlet extends HttpServlet {
                 AppointmentService.cancel(me, ids.get(0));
                 yield OK;
             }
+            case "GET bills" -> {
+                only(me, Role.PATIENT);
+                yield BillService.ofPatient(me.patientId()).stream().map(Answers.BillCard::of).toList();
+            }
+
+            // Both, each with their own
+            case "GET operations" -> {
+                only(me, Role.PATIENT, Role.DOCTOR);
+                DemoData.fillAppointments();
+                yield me.is(Role.DOCTOR) ? OperationService.ofDoctor(me.doctorId()).stream().map(Answers.DoctorOperation::of).toList()
+                        : OperationService.ofPatient(me.patientId()).stream().filter(o -> o.getStatus() != OperationStatus.CANCELLED)
+                                .map(Answers.PatientOperation::of).toList();
+            }
 
             // Doctor
             case "GET schedule" -> {
@@ -130,9 +146,47 @@ public class ApiServlet extends HttpServlet {
                 AppointmentService.setResult(me, ids.get(0), AppointmentStatus.valueOf(result), body.optional("note", 1000));
                 yield OK;
             }
+            case "POST appointments/#/call" -> {
+                only(me, Role.DOCTOR);
+                AppointmentService.call(me, ids.get(0));
+                yield OK;
+            }
+            case "POST appointments/#/medicines" -> {
+                only(me, Role.DOCTOR);
+                Input body = Json.read(request);
+                AppointmentService.addMedicine(me, ids.get(0), body.text("name", 100), body.text("dose", 100), body.optional("howLong", 50));
+                yield OK;
+            }
+            case "DELETE appointments/#/medicines/#" -> {
+                only(me, Role.DOCTOR);
+                AppointmentService.removeMedicine(me, ids.get(0), ids.get(1));
+                yield OK;
+            }
+            case "POST operations" -> {
+                only(me, Role.DOCTOR);
+                Input body = Json.read(request);
+                yield Map.of("id", OperationService.request(me, body.id("patientId"), body.text("name", 100), body.id("minutes"),
+                        "true".equals(body.oneOf("urgent", "true", "false")), body.optional("note", 500)));
+            }
+            case "POST operations/#/cancel" -> {
+                only(me, Role.DOCTOR);
+                OperationService.cancel(me, ids.get(0));
+                yield OK;
+            }
+            case "POST operations/#/start" -> {
+                only(me, Role.DOCTOR);
+                OperationService.start(me, ids.get(0));
+                yield OK;
+            }
+            case "POST operations/#/finish" -> {
+                only(me, Role.DOCTOR);
+                OperationService.finish(me, ids.get(0), Json.read(request).optional("report", 2000));
+                yield OK;
+            }
             case "GET patients/#" -> {
                 only(me, Role.DOCTOR);
-                yield Answers.PatientFile.of(PatientService.open(me, ids.get(0)), AppointmentService.ofPatientWithDoctor(ids.get(0), me.doctorId()));
+                yield Answers.PatientFile.of(PatientService.open(me, ids.get(0)), AppointmentService.ofPatientWithDoctor(ids.get(0), me.doctorId()),
+                        OperationService.ofPatientWithDoctor(ids.get(0), me.doctorId()));
             }
             case "PUT patients/#/diseases/#", "DELETE patients/#/diseases/#" -> {
                 only(me, Role.DOCTOR);
@@ -151,8 +205,8 @@ public class ApiServlet extends HttpServlet {
         return new Answers.Token(token, Answers.Me.of(AccountService.whoHas(token)));
     }
 
-    private static void only(SignedIn me, Role role) {
-        if (!me.is(role)) {
+    private static void only(SignedIn me, Role... roles) {
+        if (!me.is(roles)) {
             throw Problem.forbidden("Your account cannot do this");
         }
     }

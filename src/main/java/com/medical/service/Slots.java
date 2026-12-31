@@ -4,6 +4,7 @@ import com.medical.model.DoctorHours;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -32,5 +33,17 @@ public final class Slots {
             }
         }
         return free;
+    }
+
+    /** The times of a day that something else covers, even if only for some minutes. */
+    static Set<LocalDateTime> touchedBy(LocalDate day, DoctorHours hours, LocalDateTime start, LocalDateTime end) {
+        Set<LocalDateTime> touched = new HashSet<>();
+        LocalDateTime close = day.atTime(hours.getEnd());
+        for (LocalDateTime at = day.atTime(hours.getStart()); at.isBefore(close); at = at.plusMinutes(MINUTES)) {
+            if (at.isBefore(end) && at.plusMinutes(MINUTES).isAfter(start)) {
+                touched.add(at);
+            }
+        }
+        return touched;
     }
 }

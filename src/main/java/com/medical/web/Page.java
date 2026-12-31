@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Set;
 import java.util.function.Supplier;
 
 /**
@@ -30,7 +31,7 @@ abstract class Page extends HttpServlet {
         try {
             page = show(request, me(request));
         } catch (Problem problem) {
-            response.sendError(problem.status(), problem.getMessage());
+            response.sendError(problem.status(), problem.translated());
             return;
         }
         if (page.startsWith("redirect:")) {
@@ -45,7 +46,7 @@ abstract class Page extends HttpServlet {
         SignedIn me = me(request);
         String next;
         try {
-            if (me != null && !me.mayChange() && !request.getServletPath().equals("/logout")) {
+            if (me != null && !me.mayChange() && !Set.of("/logout", "/language").contains(request.getServletPath())) {
                 throw Problem.forbidden("The demo admin can look at everything but cannot change it");
             }
             if (me != null && !me.mayDelete() && "delete".equals(request.getParameter("action"))) {
@@ -53,7 +54,7 @@ abstract class Page extends HttpServlet {
             }
             next = act(request, response, new Input(request::getParameter), me);
         } catch (Problem problem) {
-            request.setAttribute("problem", problem.getMessage());
+            request.setAttribute("problem", problem.translated());
             response.setStatus(problem.status());
             doGet(request, response);
             return;

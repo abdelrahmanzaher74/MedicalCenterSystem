@@ -5,6 +5,7 @@ import com.medical.model.Doctor;
 import com.medical.model.DoctorHours;
 import com.medical.util.Database;
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -31,6 +32,12 @@ public final class DoctorService {
     public static List<DoctorHours> hours(int doctorId) {
         return Database.call(em -> em.createQuery("SELECT h FROM DoctorHours h WHERE h.doctorId = :id ORDER BY h.weekday", DoctorHours.class)
                 .setParameter("id", doctorId).getResultList());
+    }
+
+    /** The hours of every doctor who works on that day, by doctor id. */
+    public static Map<Integer, DoctorHours> hoursOn(LocalDate day) {
+        return Database.call(em -> em.createQuery("SELECT h FROM DoctorHours h WHERE h.weekday = :day", DoctorHours.class)
+                .setParameter("day", day.getDayOfWeek().getValue()).getResultList()).stream().collect(Collectors.toMap(DoctorHours::getDoctorId, h -> h));
     }
 
     /** The weekdays each doctor works, from 1 for Monday to 7 for Sunday, by doctor id. */
@@ -77,7 +84,7 @@ public final class DoctorService {
                 }
             });
         } catch (ConstraintViolationException e) {
-            throw Problem.conflict("has_visits", "This doctor has appointments, so the record has to stay");
+            throw Problem.conflict("has_visits", "This doctor has visits or operations, so the record has to stay");
         }
     }
 }

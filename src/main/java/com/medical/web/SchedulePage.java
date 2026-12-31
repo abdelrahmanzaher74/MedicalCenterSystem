@@ -1,18 +1,23 @@
 package com.medical.web;
 
-import com.medical.model.AppointmentStatus;
+import com.medical.model.Appointment;
+import com.medical.model.Doctor;
+import com.medical.model.Operation;
 import com.medical.model.SignedIn;
 import com.medical.service.AppointmentService;
+import com.medical.service.Board;
 import com.medical.service.Clinic;
 import com.medical.service.DemoData;
+import com.medical.service.DoctorService;
 import com.medical.service.Input;
-import com.medical.service.Problem;
+import com.medical.service.OperationService;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDate;
+import java.util.List;
 
-/** A doctor's day: who is coming, who came, and a note for each visit. */
+/** A doctor's day: visits and operations on one line, and who is waiting outside. */
 @WebServlet("/schedule")
 public class SchedulePage extends Page {
 
@@ -20,19 +25,22 @@ public class SchedulePage extends Page {
     String show(HttpServletRequest request, SignedIn me) {
         LocalDate day = fromAddress(() -> new Input(request::getParameter).optionalDate("day"), Clinic.today());
         DemoData.fillAppointments();
+        Doctor doctor = DoctorService.get(me.doctorId());
+        List<Appointment> visits = AppointmentService.ofDoctor(doctor.getId(), day);
+        List<Operation> operations = OperationService.onDay(day).stream().filter(o -> o.getDoctor().getId().equals(doctor.getId())).toList();
         request.setAttribute("day", day);
-        request.setAttribute("canFinish", !day.isAfter(Clinic.today()));
-        request.setAttribute("appointments", AppointmentService.ofDoctor(me.doctorId(), day));
+        request.setAttribute("now", Clinic.now());
+        request.setAttribute("board", Board.ofDoctors(day, List.of(doctor), DoctorService.hoursOn(day), visits, operations));
+        request.setAttribute("visits", visits);
+        request.setAttribute("operations", operations);
+        request.setAttribute("inside", visits.stream().filter(Appointment::isInside).toList());
+        request.setAttribute("waiting", visits.stream().filter(Appointment::isWaiting).toList());
         return "schedule";
     }
 
     @Override
     String act(HttpServletRequest request, HttpServletResponse response, Input form, SignedIn me) {
-        String result = form.oneOf("result", "BOOKED", "DONE", "NO_SHOW");
-        if (result == null) {
-            throw Problem.invalid("Choose whether the patient came");
-        }
-        AppointmentService.setResult(me, form.id("id"), AppointmentStatus.valueOf(result), form.optional("note", 1000));
-        return "schedule?done=saved&day=" + form.date("day");
+        AppointmentService.call(me, form.id("id"));
+        return "visit?id=" + form.id("id");
     }
 }

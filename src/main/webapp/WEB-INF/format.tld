@@ -11,4 +11,12 @@
     <function><name>money</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String money(java.math.BigDecimal)</function-signature></function>
     <function><name>age</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String age(java.time.LocalDate)</function-signature></function>
     <function><name>plusDays</name><function-class>com.medical.web.Format</function-class><function-signature>java.time.LocalDate plusDays(java.time.LocalDate, int)</function-signature></function>
+    <function><name>hour</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String hour(java.time.LocalDateTime)</function-signature></function>
+    <function><name>length</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String length(int)</function-signature></function>
+    <function><name>t</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String t(java.lang.String)</function-signature></function>
+    <function><name>t1</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String t1(java.lang.String, java.lang.Object)</function-signature></function>
+    <function><name>tone</name><function-class>com.medical.web.Format</function-class><function-signature>int tone(java.lang.Integer)</function-signature></function>
+    <function><name>initials</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String initials(java.lang.String)</function-signature></function>
+    <function><name>arabic</name><function-class>com.medical.web.Format</function-class><function-signature>boolean arabic()</function-signature></function>
+    <function><name>shortDay</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String shortDay(java.time.temporal.Temporal)</function-signature></function>
 </taglib>

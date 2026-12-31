@@ -8,6 +8,7 @@ import static com.medical.model.Role.RECEPTION;
 import com.medical.model.Role;
 import com.medical.model.SignedIn;
 import com.medical.service.AccountService;
+import com.medical.util.Words;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebFilter;
@@ -22,7 +23,7 @@ import java.util.Set;
 @WebFilter("/*")
 public class SecurityFilter extends HttpFilter {
 
-    private static final Set<String> FOR_EVERYONE = Set.of("/login", "/signup", "/health");
+    private static final Set<String> FOR_EVERYONE = Set.of("/login", "/signup", "/health", "/language");
 
     private static final Map<String, Set<Role>> PAGES = Map.ofEntries(
             Map.entry("/home", Set.of(Role.values())),
@@ -30,6 +31,10 @@ public class SecurityFilter extends HttpFilter {
             Map.entry("/account", Set.of(Role.values())),
             Map.entry("/my", Set.of(PATIENT)),
             Map.entry("/schedule", Set.of(DOCTOR)),
+            Map.entry("/visit", Set.of(DOCTOR, PATIENT)),
+            Map.entry("/operations", Set.of(ADMIN, RECEPTION, DOCTOR)),
+            Map.entry("/bills", Set.of(ADMIN, RECEPTION, PATIENT)),
+            Map.entry("/bill", Set.of(ADMIN, RECEPTION, PATIENT)),
             Map.entry("/patient", Set.of(ADMIN, RECEPTION, DOCTOR)),
             Map.entry("/blood", Set.of(ADMIN, RECEPTION, DOCTOR)),
             Map.entry("/dashboard", Set.of(ADMIN, RECEPTION)),
@@ -54,6 +59,7 @@ public class SecurityFilter extends HttpFilter {
             return;
         }
         response.setHeader("Cache-Control", "no-store");
+        Words.useArabic(LanguagePage.isArabic(request));
         if (path.equals("/api/v1") || path.equals("/health")) {
             chain.doFilter(request, response); // api/ApiServlet checks its own callers
             return;

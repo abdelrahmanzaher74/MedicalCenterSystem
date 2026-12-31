@@ -5,27 +5,35 @@
 <m:page title="Sign in">
     <div class="door">
         <section class="intro">
-            <img src="assets/icon.svg" alt="" width="56" height="56">
-            <h1>Medical Center</h1>
-            <p>Appointments, patients and doctors in one place. Patients book from the site or the Android app, and the doctor and reception see it at once.</p>
+            <h1>${f:t('The whole day of a medical center on one board')}</h1>
+            <p>${f:t('Patients book, doctors see their day, and reception plans the operating rooms. Each of them sees the change at once, here and in the Android app.')}</p>
+            <svg class="art" viewBox="0 0 576 150" aria-hidden="true">
+                <g class="art-lines"><path d="M96 14v136M192 14v136M288 14v136M384 14v136M480 14v136"/></g>
+                <g class="tone-2"><rect x="0" y="22" width="188" height="34" rx="8"/><rect x="292" y="22" width="92" height="34" rx="8"/></g>
+                <g class="tone-6"><rect x="100" y="64" width="236" height="34" rx="8"/></g>
+                <g class="tone-1"><rect x="4" y="106" width="92" height="34" rx="8"/><rect x="392" y="64" width="140" height="34" rx="8"/></g>
+                <g class="tone-3"><rect x="196" y="106" width="140" height="34" rx="8"/></g>
+                <g class="tone-4"><rect x="440" y="106" width="96" height="34" rx="8"/></g>
+                <path class="art-now" d="M364 6v144"/>
+            </svg>
             <c:if test="${demo}">
-                <h2>Look around as</h2>
+                <h2>${f:t('Look around as')}</h2>
                 <div class="demo-doors">
-                    <form method="post" action="login"><input type="hidden" name="username" value="demo-patient"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>Patient</strong> book and cancel visits</button></form>
-                    <form method="post" action="login"><input type="hidden" name="username" value="demo-doctor"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>Doctor</strong> today's visits and patient files</button></form>
-                    <form method="post" action="login"><input type="hidden" name="username" value="demo-reception"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>Reception</strong> patients and bookings</button></form>
-                    <form method="post" action="login"><input type="hidden" name="username" value="demo-admin"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>Admin</strong> staff, equipment and reports, view only</button></form>
+                    <form method="post" action="login"><input type="hidden" name="username" value="demo-patient"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>${f:t('Patient')}</strong> ${f:t('book, see your place in line and your bills')}</button></form>
+                    <form method="post" action="login"><input type="hidden" name="username" value="demo-doctor"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>${f:t('Doctor')}</strong> ${f:t('your visits, prescriptions and operations')}</button></form>
+                    <form method="post" action="login"><input type="hidden" name="username" value="demo-reception"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>${f:t('Reception')}</strong> ${f:t('arrivals, operating rooms and payments')}</button></form>
+                    <form method="post" action="login"><input type="hidden" name="username" value="demo-admin"><input type="hidden" name="password" value="Demo123"><button class="demo-door"><strong>${f:t('Admin')}</strong> ${f:t('everything with the reports, view only')}</button></form>
                 </div>
             </c:if>
         </section>
-        <section class="card">
-            <h2>Sign in</h2>
+        <section class="enter">
+            <h2>${f:t('Sign in')}</h2>
             <form method="post" action="login" class="stack" id="loginForm">
                 <m:field name="username" label="Username" required="true" autocomplete="username" max="40"/>
                 <m:field name="password" label="Password" type="password" required="true" autocomplete="current-password" max="100"/>
-                <button>Sign in</button>
+                <button>${f:t('Sign in')}</button>
             </form>
-            <p>New patient? <a href="signup">Create an account</a></p>
+            <p>${f:t('New patient?')}&#32;<a href="signup">${f:t('Create an account')}</a></p>
         </section>
     </div>
 </m:page>
