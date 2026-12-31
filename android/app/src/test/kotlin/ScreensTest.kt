@@ -6,15 +6,23 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.ViewRootForTest
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import java.io.File
@@ -45,6 +53,10 @@ abstract class Screens(private val folder: String) {
     private fun at(day: Long, hour: Int, minute: Int = 0) = today.plusDays(day).atTime(hour, minute)
     private fun text(id: Int, vararg values: Any) = context.getString(id, *values)
     private fun node(id: Int, vararg values: Any) = compose.onNodeWithText(text(id, *values))
+    private fun firstInList(id: Int, kind: SemanticsMatcher): SemanticsNodeInteraction {
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text(id)) and kind)
+        return compose.onAllNodes(hasText(text(id)) and kind).onFirst().performScrollTo()
+    }
     private fun show(screen: @Composable () -> Unit) = compose.setContent { MedicalCenterTheme(screen) }
 
     private fun picture(name: String) {
@@ -150,10 +162,11 @@ abstract class Screens(private val folder: String) {
         val results = mutableListOf<Triple<Int, Status, String>>()
         show { ScheduleScreen(today, today, Loaded(patients), false, { AccountMenu(null) {} }, {}, {}, {}) { visit, status, note -> results += Triple(visit.id, status, note) } }
         picture("schedule")
-        compose.onAllNodesWithText(text(R.string.did_not_come))[0].performScrollTo().performClick()
-        compose.onAllNodesWithText(text(R.string.done))[0].performScrollTo().performClick()
-        node(R.string.note).performTextInput("Rest")
-        node(R.string.save).performClick()
+        firstInList(R.string.did_not_come, hasClickAction()).performClick()
+        firstInList(R.string.done, hasClickAction()).performClick()
+        firstInList(R.string.note, hasSetTextAction()).performTextInput("Rest")
+        picture("note")
+        firstInList(R.string.finish_visit, hasClickAction()).performClick()
         assertEquals(listOf(Triple(11, Status.NO_SHOW, ""), Triple(11, Status.DONE, "Rest")), results)
     }
 

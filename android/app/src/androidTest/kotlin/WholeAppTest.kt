@@ -1,6 +1,7 @@
 package io.github.abdelrahmanzaher74.medicalcenter
 
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -35,6 +37,13 @@ class WholeAppTest {
         wait(text)
         return compose.onAllNodesWithText(text, substring = true).let { it[it.fetchSemanticsNodes().lastIndex] }
     }
+    /** Scrolls the list until the text is on the screen. The list may still be on its way from the site. */
+    private fun inList(text: String): SemanticsNodeInteraction {
+        compose.waitUntil("\"$text\" in the list", 60_000) {
+            runCatching { compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText(text, substring = true)) }.isSuccess
+        }
+        return last(text)
+    }
     private fun type(label: Int, value: String) = compose.onNode(hasText(text(label)) and hasSetTextAction()).performScrollTo().performTextInput(value)
     private fun signOut() {
         compose.onNodeWithContentDescription(text(R.string.account)).performClick()
@@ -57,7 +66,7 @@ class WholeAppTest {
         // Book the last free time on the doctor's third working day from now
         wait(R.string.no_visits)
         last(text(R.string.book)).performClick()
-        last("Dr. Sara Adel").performClick()
+        inList("Dr. Sara Adel").performClick()
         wait(R.string.book_now)
         val formats = Formats(compose.activity.resources.configuration.locales[0])
         val day = Clinic.openDays(runBlocking { app.api.doctors() }.first { it.id == 1 }.days)[2]
@@ -77,13 +86,28 @@ class WholeAppTest {
             compose.onNodeWithContentDescription(text(R.string.next_day)).performClick()
             compose.waitForIdle()
         }
-        last(name).performClick()
+        inList(name).performClick()
         wait(R.string.visits_with_you)
         last(text(R.string.add_disease)).performClick()
         last("Diabetes").performClick()
         compose.waitUntil("the disease in the file", 30_000) { has("Diabetes") }
         compose.onNodeWithContentDescription(text(R.string.back)).performClick()
         wait(R.string.my_schedule)
+
+        // Then the doctor changes the note of an earlier visit
+        last(text(R.string.today)).performClick()
+        repeat(7) {
+            if (!has(text(R.string.edit_note))) {
+                compose.onNodeWithContentDescription(text(R.string.previous_day)).performClick()
+                compose.waitUntil("the day's visits", 60_000) { has(text(R.string.edit_note)) || has(text(R.string.no_patients)) || has(text(R.string.did_not_come)) }
+            }
+        }
+        last(text(R.string.edit_note)).performScrollTo().performClick()
+        val note = "Written on a phone, $name. "
+        type(R.string.note, note)
+        last(text(R.string.save)).performClick()
+        wait(R.string.message_saved)
+        wait(note.trim())
         signOut()
     }
 

@@ -1,5 +1,6 @@
 package io.github.abdelrahmanzaher74.medicalcenter
 
+import android.text.BidiFormatter
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
@@ -119,7 +120,10 @@ fun formats(): Formats {
 fun money(amount: Double) = stringResource(R.string.price, formats().amount(amount))
 
 @Composable
-fun age(birthDate: LocalDate): String = Period.between(birthDate, Clinic.today()).years.coerceAtLeast(0).let { pluralStringResource(R.plurals.years, it, it) }
+fun age(birthDate: LocalDate): String = Period.between(birthDate, Clinic.today()).years.coerceAtLeast(0).let { pluralStringResource(R.plurals.years, it, it.toString()) }
+
+/** Keeps English text in one piece on an Arabic screen. Without this, the blood type A+ would read +A. */
+fun whole(text: String): String = BidiFormatter.getInstance().unicodeWrap(text)
 
 @StringRes
 fun words(problem: String): Int = when (problem) {
@@ -206,7 +210,7 @@ fun VisitRow(status: Status, first: String, second: String?, content: @Composabl
         Box(Modifier.width(4.dp).fillMaxHeight().background(line))
         Column(Modifier.weight(1f)) {
             Row(Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
-                Column(Modifier.width(92.dp)) {
+                Column(Modifier.width(112.dp)) {
                     Text(first, style = MaterialTheme.typography.titleSmall)
                     if (second != null) Text(second, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium)
                 }

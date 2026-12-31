@@ -1,18 +1,21 @@
 package io.github.abdelrahmanzaher74.medicalcenter
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -34,6 +37,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role as ButtonRole
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 
@@ -45,10 +50,10 @@ fun ScheduleScreen(
     day: LocalDate, today: LocalDate, visits: Loaded<List<DoctorVisit>>, busy: Boolean, account: @Composable () -> Unit,
     openDay: (LocalDate) -> Unit, reload: () -> Unit, openFile: (DoctorVisit) -> Unit, setResult: (DoctorVisit, Status, String) -> Unit,
 ) {
-    var writing by remember { mutableStateOf<DoctorVisit?>(null) }
+    var writing by rememberSaveable { mutableStateOf<Int?>(null) }
     val formats = formats()
     Scaffold(topBar = { TopAppBar({ Text(stringResource(R.string.my_schedule)) }, actions = { account() }) }) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+        Column(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 PictureButton(R.drawable.before, stringResource(R.string.previous_day)) { openDay(day.minusDays(1)) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -63,23 +68,24 @@ fun ScheduleScreen(
                         if (all.isEmpty()) item { Quiet(stringResource(R.string.no_patients)) }
                         items(all, { it.id }) { visit ->
                             VisitRow(visit.status, formats.time(visit.startsAt), null) {
-                                TextButton({ openFile(visit) }, contentPadding = PaddingValues(0.dp)) { Text(visit.patient, style = MaterialTheme.typography.titleMedium) }
-                                listOfNotNull(visit.birthDate?.let { age(it) }, visit.service).forEach { Quiet(it) }
-                                if (!visit.note.isNullOrBlank()) Text(visit.note, Modifier.padding(top = 4.dp))
+                                Column(Modifier.fillMaxWidth().clickable(role = ButtonRole.Button) { openFile(visit) }) {
+                                    Text(visit.patient, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
+                                    listOfNotNull(visit.birthDate?.let { age(it) }, visit.service?.let(::whole)).forEach { Quiet(it) }
+                                }
+                                if (!visit.note.isNullOrBlank() && writing != visit.id) Text(whole(visit.note), Modifier.padding(vertical = 4.dp))
                                 StatusWord(visit.status)
                                 // The site accepts a result on the day of the visit or after it
-                                if (visit.status != Status.CANCELLED && day <= today) Results(visit, busy, { writing = visit }) { setResult(visit, it, visit.note.orEmpty()) }
+                                if (visit.status == Status.CANCELLED || day > today) return@VisitRow
+                                if (writing != visit.id) Results(visit, busy, { writing = visit.id }) { setResult(visit, it, visit.note.orEmpty()) }
+                                else NoteForm(visit, busy, { writing = null }) { note ->
+                                    writing = null
+                                    setResult(visit, Status.DONE, note)
+                                }
                             }
                         }
                     }
                 }
             }
-        }
-    }
-    writing?.let { visit ->
-        NoteDialog(visit, { writing = null }) { note ->
-            writing = null
-            setResult(visit, Status.DONE, note)
         }
     }
 }
@@ -96,24 +102,19 @@ private fun Results(visit: DoctorVisit, busy: Boolean, write: () -> Unit, set: (
     }
 }
 
+/** The note is written inside the visit, so the doctor still sees whose visit it is. */
 @Composable
-private fun NoteDialog(visit: DoctorVisit, close: () -> Unit, save: (String) -> Unit) {
+private fun NoteForm(visit: DoctorVisit, busy: Boolean, close: () -> Unit, save: (String) -> Unit) = Column(Modifier.padding(top = 8.dp)) {
     var note by rememberSaveable { mutableStateOf(visit.note.orEmpty()) }
-    AlertDialog(
-        close,
-        title = { Text(stringResource(R.string.finish_visit)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(visit.patient)
-                OutlinedTextField(
-                    note, { note = it.take(LONGEST_NOTE) }, Modifier.fillMaxWidth().heightIn(min = 120.dp),
-                    label = { Text(stringResource(R.string.note)) }, supportingText = { Text(stringResource(R.string.note_hint)) },
-                )
-            }
-        },
-        confirmButton = { TextButton({ save(note) }) { Text(stringResource(R.string.save)) } },
-        dismissButton = { TextButton(close) { Text(stringResource(R.string.close)) } },
+    OutlinedTextField(
+        note, { note = it.take(LONGEST_NOTE) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.note)) }, minLines = 3,
+        supportingText = { Text(stringResource(R.string.note_hint)) }, shape = MaterialTheme.shapes.medium,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button({ save(note) }, enabled = !busy) { Text(stringResource(if (visit.status == Status.DONE) R.string.save else R.string.finish_visit)) }
+        TextButton(close) { Text(stringResource(R.string.close)) }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -132,8 +133,8 @@ fun FileScreen(
                     FlowRow(Modifier.padding(bottom = 24.dp), Arrangement.spacedBy(28.dp), Arrangement.spacedBy(14.dp)) {
                         Fact(R.string.age, patient.birthDate?.let { age(it) })
                         Fact(R.string.gender, when (patient.gender) { "F" -> stringResource(R.string.female); "M" -> stringResource(R.string.male); else -> null })
-                        Fact(R.string.blood_type, patient.bloodType)
-                        Fact(R.string.phone, patient.phone)
+                        Fact(R.string.blood_type, patient.bloodType?.let(::whole))
+                        Fact(R.string.phone, patient.phone?.let(::whole))
                     }
                 }
                 item {
@@ -151,8 +152,8 @@ fun FileScreen(
                 item { Heading(stringResource(R.string.visits_with_you), Modifier.padding(top = 24.dp, bottom = 10.dp)) }
                 items(patient.visits, { it.id }) { visit ->
                     VisitRow(visit.status, formats.shortDay(visit.startsAt.toLocalDate()), formats.time(visit.startsAt)) {
-                        visit.service?.let { Quiet(it) }
-                        if (!visit.note.isNullOrBlank()) Text(visit.note)
+                        visit.service?.let { Quiet(whole(it)) }
+                        if (!visit.note.isNullOrBlank()) Text(whole(visit.note))
                         StatusWord(visit.status)
                     }
                 }

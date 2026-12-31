@@ -4,7 +4,7 @@
 <%@ taglib prefix="m" tagdir="/WEB-INF/tags" %>
 <m:page title="${patient.name}" active="patients">
     <h1><bdi><c:out value="${patient.name}"/></bdi></h1>
-    <c:if test="${me.role ne 'DOCTOR'}"><p><a class="button" href="appointments?patientId=${patient.id}#book">Book a visit</a> <a class="button quiet" href="patients?edit=${patient.id}#form">Edit</a></p></c:if>
+    <c:if test="${me.role ne 'DOCTOR'}"><p class="change"><a class="button" href="appointments?patientId=${patient.id}#book">Book a visit</a> <a class="button quiet" href="patients?edit=${patient.id}#form">Edit</a></p></c:if>
     <dl class="facts">
         <div><dt>Age</dt><dd>${empty patient.birthDate ? 'Not added' : f:age(patient.birthDate)}</dd></div>
         <div><dt>Gender</dt><dd>${patient.gender eq 'F' ? 'Female' : patient.gender eq 'M' ? 'Male' : 'Not added'}</dd></div>
@@ -40,7 +40,7 @@
             <c:otherwise>
                 <ol class="rail dated">
                     <c:forEach items="${visits}" var="a">
-                        <li class="${fn:toLowerCase(a.status)}"><time>${f:day(a.startsAt)} <br>${f:time(a.startsAt)}</time>
+                        <li class="${fn:toLowerCase(a.status)}"><time>${f:day(a.startsAt)}&#32;<span>${f:time(a.startsAt)}</span></time>
                             <div><bdi><c:out value="${a.doctor.name}"/></bdi> <span class="with"><c:out value="${empty a.service ? 'Visit' : a.service.name}"/></span>
                                 <c:if test="${medical and not empty a.note}"><p class="note-text" dir="auto"><c:out value="${a.note}"/></p></c:if></div>
                             <m:status value="${a.status}"/></li>

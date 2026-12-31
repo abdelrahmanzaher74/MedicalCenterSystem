@@ -73,8 +73,8 @@ check("a wrong password is refused", nobody.open("login", username="demo-patient
 PAGES = {
     "patient": {"my": "Book a visit"},
     "doctor": {"schedule": "My schedule", "blood": "AB+"},
-    "reception": {"dashboard": "visits today", "appointments": "Appointments", "patients": "أحمد محمود", "patient?id=4": "Hypertension", "doctors": "Pediatrics", "blood": "AB+"},
-    "admin": {"dashboard": "visits today", "staff": "Karim Fathy", "equipment": "Ultrasound", "maintenance": "Calibration", "reports": "Dr. Omar Nabil"},
+    "reception": {"dashboard": "visits today", "appointments": "Appointments", "patients": "أحمد محمود", "patient?id=4": "Laila Mostafa", "doctors": "Pediatrics", "blood": "AB+"},
+    "admin": {"dashboard": "visits today", "patient?id=4": "Hypertension", "staff": "Karim Fathy", "equipment": "Ultrasound", "maintenance": "Calibration", "reports": "Dr. Omar Nabil"},
 }
 CLOSED = {"patient": ["patients", "schedule", "reports"], "doctor": ["patients", "staff", "my"], "reception": ["staff", "reports", "accounts"], "admin": ["accounts"]}
 visitors = {}
@@ -85,6 +85,8 @@ for role, pages in PAGES.items():
         check(f"{role} opens {path}", status == 200 and text in page, f"{status} {page[:200]}")
     for path in CLOSED[role]:
         check(f"{role} cannot open {path}", visitors[role].open(path)[0] == 403)
+
+check("reception does not see what the patient suffers from", "Hypertension" not in visitors["reception"].open("patient?id=4")[2])
 
 status, answer = api("POST", "login", body={"username": "demo-doctor", "password": "Demo123"})
 doctor = answer.get("token")
@@ -114,7 +116,7 @@ if not LOOK:
     status, booked = api("POST", "appointments", patient, {"doctorId": card["id"], "startsAt": slots[0]})
     check("the patient books from the app", status == 200, booked)
     check("nobody can take the same time", api("POST", "appointments", patient, {"doctorId": card["id"], "startsAt": slots[0]})[0] == 409)
-    check("reception sees the booking on the website", "Visitor" in visitors["reception"].open(f"appointments?date={day}")[2])
+    check("reception sees the booking on the website", "Visitor" in visitors["reception"].open(f"appointments?day={day}")[2])
     check("the doctor sees it in the app", "Visitor" in [v["patient"] for v in api("GET", f"schedule?date={day}", doctor)[1]])
     check("a patient cannot call the doctor's side", api("GET", "schedule", patient)[0] == 403)
     check("the patient cancels", api("POST", f"appointments/{booked.get('id')}/cancel", patient)[0] == 200)

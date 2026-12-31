@@ -11,7 +11,7 @@
             <c:otherwise>
                 <ol class="rail dated">
                     <c:forEach items="${upcoming}" var="a">
-                        <li class="booked"><time>${f:day(a.startsAt)} <br>${f:time(a.startsAt)}</time>
+                        <li class="booked"><time>${f:day(a.startsAt)}&#32;<span>${f:time(a.startsAt)}</span></time>
                             <div><strong><bdi><c:out value="${a.doctor.name}"/></bdi></strong> <span class="with"><c:out value="${a.doctor.specialization}"/>, ${f:money(a.doctor.price)}</span></div>
                             <form method="post" action="my" data-confirm="Cancel this appointment?">
                                 <input type="hidden" name="action" value="cancel"><input type="hidden" name="id" value="${a.id}"><button class="quiet danger">Cancel</button>
@@ -30,7 +30,7 @@
             <h2>Earlier</h2>
             <ol class="rail dated">
                 <c:forEach items="${past}" var="a">
-                    <li class="${fn:toLowerCase(a.status)}"><time>${f:day(a.startsAt)} <br>${f:time(a.startsAt)}</time>
+                    <li class="${fn:toLowerCase(a.status)}"><time>${f:day(a.startsAt)}&#32;<span>${f:time(a.startsAt)}</span></time>
                         <div><bdi><c:out value="${a.doctor.name}"/></bdi> <span class="with"><c:out value="${a.doctor.specialization}"/></span></div>
                         <m:status value="${a.status}"/></li>
                 </c:forEach>

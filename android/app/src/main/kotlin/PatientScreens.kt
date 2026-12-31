@@ -98,7 +98,7 @@ fun AppointmentsScreen(
 @Composable
 private fun About(visit: PatientVisit) {
     Text(visit.doctor, style = MaterialTheme.typography.titleSmall)
-    listOfNotNull(visit.specialization, visit.service).forEach { Quiet(it) }
+    listOfNotNull(visit.specialization, visit.service).forEach { Quiet(whole(it)) }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

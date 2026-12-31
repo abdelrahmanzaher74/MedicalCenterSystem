@@ -92,7 +92,7 @@
     <string name="problem_invalid">Check what you wrote and try again.</string>
     <string name="problem_other">Something went wrong on the site. Try again.</string>
     <plurals name="years">
-        <item quantity="one">%d year</item>
-        <item quantity="other">%d years</item>
+        <item quantity="one">%1$s year</item>
+        <item quantity="other">%1$s years</item>
     </plurals>
 </resources>

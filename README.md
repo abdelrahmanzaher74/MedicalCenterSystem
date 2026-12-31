@@ -7,11 +7,11 @@ A medical center on one website and one Android app. Patients book visits, docto
 > This is a demo. Every person in it is made up, and other visitors can see what you type, so do not enter real details.
 > The website runs on a free server that sleeps when nobody uses it. The first visit after that can take a minute or more.
 
-![The day at reception](images/dashboard.png)
+![The day at reception](images/dashboard.jpg)
 
-| Book a visit | The patient's visits | The doctor's day |
-|---|---|---|
-| ![Free times](images/app-times.png) | ![Appointments](images/app-appointments.png) | ![Schedule](images/app-schedule.png) |
+| Book a visit | The patient's visits | The doctor's day | In Arabic |
+|---|---|---|---|
+| <img src="images/app-times.png" width="200" alt="Free times with a doctor"> | <img src="images/app-appointments.png" width="200" alt="Visits coming up and earlier"> | <img src="images/app-schedule.png" width="200" alt="The doctor's visits today"> | <img src="images/app-schedule-ar.png" width="200" alt="The doctor's day in Arabic"> |
 
 ## Try it
 

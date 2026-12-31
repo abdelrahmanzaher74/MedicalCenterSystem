@@ -16,7 +16,7 @@ small { color: var(--soft); font-weight: 400; }
 .hidden, .skip:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .script .no-script { display: none; }
 /* The server refuses these anyway. Hiding them is only kinder */
-.look-only main :is(form[method=post], details.card, .row-actions) { display: none; }
+.look-only main :is(form[method=post], details.card, .row-actions, .change) { display: none; }
 
 .demo-bar { margin: 0; padding: .5rem 1.25rem; background: var(--sun); color: #3a2c05; font-size: .9rem; text-align: center; }
 .top { display: flex; align-items: center; gap: .5rem 1.5rem; padding: .6rem 1.25rem; background: var(--card); border-bottom: 1px solid var(--line); }
@@ -78,6 +78,7 @@ legend { font-weight: 600; font-size: .92rem; margin-bottom: .5rem; }
 .rail li { display: grid; grid-template-columns: 6.5rem 1fr auto; gap: .25rem 1rem; align-items: start; padding: .8rem 0 .8rem 1rem; border-inline-start: 4px solid var(--main); border-bottom: 1px solid var(--line); }
 .rail.dated li { grid-template-columns: 8.5rem 1fr auto; }
 .rail time { font-variant-numeric: tabular-nums; font-size: .92rem; color: var(--soft); }
+.rail time span { display: block; }
 .rail li.done { border-inline-start-color: #9cc5b0; }
 .rail li.cancelled, .rail li.no_show { border-inline-start-color: var(--line); }
 .with { color: var(--soft); }
@@ -145,7 +146,7 @@ legend { font-weight: 600; font-size: .92rem; margin-bottom: .5rem; }
     .list td:empty { display: none; }
     .rail li, .rail.dated li { grid-template-columns: 1fr auto; }
     .rail time { grid-column: 1 / -1; }
-    .rail time br { display: none; }
+    .rail time span { display: inline; }
     .rail.visits li > .status { grid-column: 2; grid-row: 1; }
     .rail.visits li > time { grid-column: 1; }
     .rail.visits li > div { grid-column: 1 / -1; }

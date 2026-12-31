@@ -95,8 +95,8 @@
         <item quantity="zero">أقل من سنة</item>
         <item quantity="one">سنة</item>
         <item quantity="two">سنتين</item>
-        <item quantity="few">%d سنين</item>
-        <item quantity="many">%d سنة</item>
-        <item quantity="other">%d سنة</item>
+        <item quantity="few">%1$s سنين</item>
+        <item quantity="many">%1$s سنة</item>
+        <item quantity="other">%1$s سنة</item>
     </plurals>
 </resources>
