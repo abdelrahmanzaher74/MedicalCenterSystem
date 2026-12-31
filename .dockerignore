@@ -1,5 +1,3 @@
-.git
-.github
-target
-demo
-database
+*
+!pom.xml
+!src/main

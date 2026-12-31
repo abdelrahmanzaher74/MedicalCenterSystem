@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<taglib xmlns="https://jakarta.ee/xml/ns/jakartaee"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee https://jakarta.ee/xml/ns/jakartaee/web-jsptaglibrary_3_0.xsd"
+        version="3.0">
+    <tlib-version>1.0</tlib-version>
+    <short-name>f</short-name>
+    <uri>format</uri>
+    <function><name>day</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String day(java.time.temporal.Temporal)</function-signature></function>
+    <function><name>time</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String time(java.time.LocalDateTime)</function-signature></function>
+    <function><name>money</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String money(java.math.BigDecimal)</function-signature></function>
+    <function><name>age</name><function-class>com.medical.web.Format</function-class><function-signature>java.lang.String age(java.time.LocalDate)</function-signature></function>
+    <function><name>plusDays</name><function-class>com.medical.web.Format</function-class><function-signature>java.time.LocalDate plusDays(java.time.LocalDate, int)</function-signature></function>
+</taglib>

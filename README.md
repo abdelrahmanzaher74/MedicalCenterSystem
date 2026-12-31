@@ -1,87 +1,118 @@
 # Medical Center System
 
-Java web application for running a medical center: patients, doctors, appointments, staff and equipment in one place.
+A medical center on one website and one Android app. Patients book visits, doctors see their day and write in the files of their patients, and reception and the admin run the rest.
 
-![Dashboard](images/dashboard.png)
+**[Open the website](https://medical-center-demo.onrender.com)** · **[Download the Android app](https://github.com/abdelrahmanzaher74/MedicalCenterSystem/releases/latest)**
+
+> This is a demo. Every person in it is made up, and other visitors can see what you type, so do not enter real details.
+> The website runs on a free server that sleeps when nobody uses it. The first visit after that can take a minute or more.
+
+![The day at reception](images/dashboard.png)
+
+| Book a visit | The patient's visits | The doctor's day |
+|---|---|---|
+| ![Free times](images/app-times.png) | ![Appointments](images/app-appointments.png) | ![Schedule](images/app-schedule.png) |
 
 ## Try it
 
-The demo needs only Java 17 or later. It has its own in-memory database, so there is no SQL Server or GlassFish to set up.
+Choose Patient, Doctor, Reception or Admin on the first page of the website, or Patient or Doctor in the app. Nothing to type.
+
+The website and the app share one database: book a visit in the app as a new patient, and it shows up on the reception's page and in the doctor's day.
+
+To run the website on your own computer you need only Java 17 or later:
 
 1. Download [medical-center-demo.zip](https://github.com/abdelrahmanzaher74/MedicalCenterSystem/releases/latest/download/medical-center-demo.zip) and unzip it.
 2. Run `run.bat` on Windows, or `sh run.sh` on Mac and Linux.
-3. Open http://localhost:8080 and sign in with `demo` and `Demo123`, or create your own account.
+3. Open http://localhost:8080. The data is in memory and resets when the program stops.
 
-With Docker, no download is needed:
+Or with Docker:
 
 ```bash
 docker build -t medical-center https://github.com/abdelrahmanzaher74/MedicalCenterSystem.git
 docker run --rm -p 8080:8080 medical-center
 ```
 
-Every person in the demo is made up, and the data resets when the demo stops.
+## What each person can do
 
-## Features
+| Role | On the website | In the app |
+|---|---|---|
+| Patient | Sign up, see free times, book, cancel | The same |
+| Doctor | See the day, mark a visit as done or missed, write a note, open the files of their own patients, change diseases | The same |
+| Reception | Add and edit patients, book and cancel for them, see today | |
+| Admin | All of that, plus doctors and their hours, staff, equipment, maintenance, reports and accounts | |
 
-- Sign up, log in and log out, with hashed passwords and pages protected for signed-in users
-- Dashboard with totals for patients, staff, appointments and equipment
-- Add, update and delete patients, doctors, appointments, staff, equipment and maintenance records
-- Patient profile pages
-- Blood types and transfusion records
-- Reports: appointments by date, appointments by doctor and most common diseases
+## How it is built
 
-## Built with
+```
+Android app (Kotlin, Compose) ── JSON over https ──┐
+                                                   ├── Java program (Tomcat, Hibernate) ── PostgreSQL
+Browser ── pages (JSP) ────────────────────────────┘
+```
 
-| Area | Tools |
+The app never talks to the database. Both doors lead to the same services, so a rule such as "a doctor opens only the files of their own patients" is written once. [docs/api.md](docs/api.md) lists every call the app makes.
+
+| Part | Tools |
 |---|---|
-| Backend | Java 11, Jakarta Servlets |
-| Pages | JSP, JSTL, HTML, CSS, JavaScript |
-| Data access | Hibernate, Jakarta Persistence (JPA) |
-| Database | Microsoft SQL Server |
-| Build and server | Maven, GlassFish. The demo uses Tomcat and H2 |
+| Website and API | Java 17, Jakarta Servlets, JSP, Hibernate, Tomcat inside the program, Maven |
+| Database | PostgreSQL on Neon. H2 in memory when you run it at home |
+| Android app | Kotlin, Jetpack Compose, coroutines, OkHttp, Android 8 and later |
+| Hosting | Docker on Render, free plan |
+| Tests | JUnit, a real PostgreSQL inside the tests, Robolectric, an Android emulator on GitHub Actions |
+
+Some decisions worth a look:
+
+- **Two people cannot take the same time.** The database itself refuses the second booking, so it holds even when both arrive at the same moment (`one_patient_per_slot` in [schema.sql](src/main/resources/db/schema.sql)).
+- **A page is closed unless it is opened for a role** ([SecurityFilter](src/main/java/com/medical/web/SecurityFilter.java)). A forgotten page is locked, not public.
+- **Passwords are hashed with bcrypt, sign-ins are random tokens.** The database keeps only the token's hash. On the phone the token is encrypted with a key from the phone's key store.
+- **The app expects a sleeping server.** It wakes the site before it sends a change, explains the wait, and never sends a booking twice ([Api.kt](android/app/src/main/kotlin/Api.kt)).
+- **The pages and Java's classes are prepared while the Docker image is built**, because the free host gives a tenth of a processor.
 
 ## Project structure
 
 ```
 src/main/java/com/medical/
-├── controller/   Servlets for each page and action
-├── dao/facade/   Data access classes
-├── filter/       Login check
-├── model/        Entities and DTOs
-└── util/         Database and Hibernate helpers
-src/main/webapp/  JSP pages, CSS and JavaScript
-database/         SQL Server schema and starter data
-demo/             Scripts that start the demo
-tests/            Test that uses the running demo like a visitor
+├── web/       Pages of the website, one class each
+├── api/       The calls of the Android app
+├── service/   The rules: booking, files, accounts, reports
+├── model/     Tables as Java classes
+└── util/      Database, settings, passwords
+src/main/webapp/       JSP pages, CSS and JavaScript
+src/main/resources/db/ Tables and demo data
+src/test/              Tests on a real PostgreSQL
+android/               The Android app
+tests/                 Uses a running site like a visitor
 ```
 
-## Run it with SQL Server
+## Work on it
 
-You need JDK 11 or later, Maven, SQL Server and a GlassFish version that supports Jakarta EE 10.
+```bash
+mvn package                       # builds and tests the website
+cd target/medical-center
+java -cp "WEB-INF/classes:WEB-INF/lib/*" com.medical.Main    # on Windows use ; instead of :
+```
 
-1. Clone the repository:
-   ```bash
-   git clone https://github.com/abdelrahmanzaher74/MedicalCenterSystem.git
-   ```
-2. Run `database/schema.sql` in SQL Server Management Studio. It creates the `MedicalCenter` database, its tables and some starter data.
-3. Set these environment variables for GlassFish:
-   - `DB_PASSWORD`: your SQL Server password
-   - `DB_USER`: optional, the default is `sa`
-   - `DB_URL`: optional, the default is a local SQL Server on port 1433
+For the app, open the `android` folder in Android Studio. To connect it to the website on your computer: `./gradlew installDebug -Pserver=http://10.0.2.2:8080`.
 
-   If you already have an older database, widen the password column first: `ALTER TABLE Users ALTER COLUMN password NVARCHAR(255)`.
-4. Build the project with `mvn clean package`.
-5. Deploy the generated WAR file to GlassFish.
+Settings come from environment variables:
+
+| Name | Meaning |
+|---|---|
+| `DATABASE_URL` | `postgresql://user:password@host/name`. Without it the data stays in memory |
+| `ADMIN_USERNAME`, `ADMIN_PASSWORD` | The first admin account, made when the site starts |
+| `DEMO` | `true` adds the made-up people and the demo buttons |
+| `PORT` | 8080 if empty |
+| `CLIENT_IP_HEADER` | The header in which the host's proxy writes the visitor's address |
 
 ## Tests
 
-GitHub builds the demo on every push and runs `tests/smoke_test.py` against it on Linux, Windows and Docker. The test signs in, opens every page, and adds, edits and deletes records. The SQL Server setup is not part of this test.
+GitHub runs all of these on every push: the website's tests on a real PostgreSQL, a visitor's tour of the finished website on Linux, Windows and Docker, the app's tests with a picture of every screen in Arabic and English, and the app on an Android 8 and an Android 16 emulator against the real website.
 
 ## Current limitations
 
-- An appointment keeps its date, not its time.
-- Every new doctor gets the same price.
-- There is no page for departments. They come from the starter data.
+- There is no "forgot my password" page.
+- Departments, services and payment methods are fixed lists.
+- The app shows names and specializations as they are in the database, so they stay in English when the app is in Arabic.
+- The app needs a connection. It does not keep visits for later.
 
 ## Team
 

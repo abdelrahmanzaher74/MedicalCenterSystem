@@ -1,100 +1,126 @@
-"""Uses the running demo like a visitor: signs in, opens every page, adds, edits and deletes records.
+"""Uses a running site like its visitors do: every role on the website, and the calls that the Android app sends.
 
-Usage: python tests/smoke_test.py [http://localhost:8080]
+Usage: python tests/smoke_test.py [http://localhost:8080] [--look]
+--look only signs in and reads, so it can run against the public site.
 """
+import datetime
 import http.cookiejar
+import json
+import secrets
 import sys
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
 
-BASE = (sys.argv[1] if len(sys.argv) > 1 else "http://localhost:8080").rstrip("/")
+LOOK = "--look" in sys.argv
+BASE = next((a for a in sys.argv[1:] if a.startswith("http")), "http://localhost:8080").rstrip("/")
 if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8")
-opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 failures = 0
-
-
-def open_page(path, **form):
-    """Returns (final address, page text). A form is sent as a POST request."""
-    data = urllib.parse.urlencode(form, encoding="utf-8").encode() if form else None
-    try:
-        with opener.open(f"{BASE}/{path}", data, timeout=30) as r:
-            return r.geturl(), r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        return f"HTTP {e.code}", e.read().decode("utf-8", "replace")
 
 
 def check(name, ok, detail=""):
     global failures
     failures += not ok
-    print(("PASS  " if ok else "FAIL  ") + name + ("" if ok else f"  {detail[:300]}"))
+    print(("PASS  " if ok else "FAIL  ") + name + ("" if ok else f"  {str(detail)[:400]}"), flush=True)
 
 
-for _ in range(60):
+class Visitor:
+    """A browser: it keeps cookies and says which site a form was sent from."""
+
+    def __init__(self):
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+
+    def open(self, path, _from=BASE, **form):
+        data = urllib.parse.urlencode(form).encode() if form else None
+        request = urllib.request.Request(f"{BASE}/{path}", data, {"Origin": _from} if form else {})
+        try:
+            with self.opener.open(request, timeout=120) as r:
+                return r.status, r.geturl().removeprefix(BASE + "/"), r.read().decode()
+        except urllib.error.HTTPError as e:
+            return e.code, path, e.read().decode("utf-8", "replace")
+
+    def sign_in(self, role):
+        self.open("login", username=f"demo-{role}", password="Demo123")
+        return self
+
+
+def api(method, path, token=None, body=None):
+    request = urllib.request.Request(f"{BASE}/api/v1/{path}", json.dumps(body or {}).encode() if method != "GET" else None,
+                                     {"Authorization": f"Bearer {token}"} if token else {}, method=method)
     try:
-        if "loginForm" in open_page("login.jsp")[1]:
+        with urllib.request.urlopen(request, timeout=120) as r:
+            return r.status, json.load(r)
+    except urllib.error.HTTPError as e:
+        return e.code, json.loads(e.read() or b"{}")
+
+
+started = time.time()
+while time.time() - started < 300:
+    try:
+        if Visitor().open("health")[2] == "ok":
             break
     except OSError:
         pass
-    time.sleep(2)
+    time.sleep(1)
+print(f"The site answered after {time.time() - started:.0f} seconds")
 
-url, _ = open_page("patients")
-check("signed-out visitors are sent to the login page", url.endswith("/login.jsp"), url)
-url, _ = open_page("login", username="demo", password="wrong")
-check("a wrong password is refused", "error=1" in url, url)
-url, _ = open_page("signup", username="visitor", password="Visitor1")
-check("sign up", url.endswith("/login.jsp"), url)
-url, _ = open_page("login", username="visitor", password="Visitor1")
-check("log in with the new account", url.endswith("/dashboard"), url)
-open_page("logout")
-url, page = open_page("login", username="demo", password="Demo123")
-check("log in with the demo account", url.endswith("/dashboard"), url)
-check("the dashboard shows real totals", "data: [4, 2, 4, 2]" in page, page[-900:])
+nobody = Visitor()
+check("signed-out visitors go to the sign-in page", nobody.open("patients")[1].startswith("login"), nobody.open("patients")[1])
+check("a wrong password is refused", nobody.open("login", username="demo-patient", password="wrong")[0] == 401)
 
-for path, text in {
-    "appointments": "Dr. Sara Adel", "maintenance": "Calibration", "patients": "أحمد محمود",
-    "patientProfile?ssn=300000004": "Hypertension", "blood": "AB+", "staff": "Karim Fathy",
-    "doctors": "Pediatrics", "equipment": "Ultrasound", "transfusion": "O-", "reports": "Dr. Omar Nabil",
-}.items():
-    url, page = open_page(path)
-    check(f"page {path}", text in page and "HTTP" not in url, f"{url} {page[:200]}")
+PAGES = {
+    "patient": {"my": "Book a visit"},
+    "doctor": {"schedule": "My schedule", "blood": "AB+"},
+    "reception": {"dashboard": "visits today", "appointments": "Appointments", "patients": "أحمد محمود", "patient?id=4": "Hypertension", "doctors": "Pediatrics", "blood": "AB+"},
+    "admin": {"dashboard": "visits today", "staff": "Karim Fathy", "equipment": "Ultrasound", "maintenance": "Calibration", "reports": "Dr. Omar Nabil"},
+}
+CLOSED = {"patient": ["patients", "schedule", "reports"], "doctor": ["patients", "staff", "my"], "reception": ["staff", "reports", "accounts"], "admin": ["accounts"]}
+visitors = {}
+for role, pages in PAGES.items():
+    visitors[role] = Visitor().sign_in(role)
+    for path, text in pages.items():
+        status, _, page = visitors[role].open(path)
+        check(f"{role} opens {path}", status == 200 and text in page, f"{status} {page[:200]}")
+    for path in CLOSED[role]:
+        check(f"{role} cannot open {path}", visitors[role].open(path)[0] == 403)
 
-name = "سارة إبراهيم"
-_, page = open_page("patients", ssn="300000009", blood_id="1", name=name, email="s@example.com", gender="F",
-                    status="Single", birth_date="2000-01-01", address="طنطا", phone="01000000009")
-check("add a patient with an Arabic name", name in page and "طنطا" in page and "01000000009" in page, page[-600:])
-_, page = open_page("updatePatient", ssn="300000009", name="سارة علي", email="s@example.com", gender="F",
-                    status="Married", address="طنطا", blood_id="2")
-check("edit the patient", "سارة علي" in page and name not in page)
-_, page = open_page("patientProfile", action="add", ssn="300000009", diseaseIds="1")
-check("add a disease to the patient", "deleteDisease" in page or page.count("Diabetes") > 1, page[-600:])
-_, page = open_page("doctors", ssn="100000009", name="Dr. Test", email="t@example.com", gender="M",
-                    specialization="Surgery", department="1")
-check("add a doctor", "Dr. Test" in page)
-_, page = open_page("appointments", id="9", date="2027-01-05T10:30", patient="300000009", doctor="100000009",
-                    service="1", method="1")
-check("book an appointment", "2027-01-05" in page or "300000009" in page or "سارة علي" in page, page[-600:])
-_, page = open_page("deletePatient?id=300000009")
-check("delete a patient who has a phone, a disease and an appointment", "300000009" not in page)
-_, page = open_page("deleteDoctor?id=100000009")
-check("delete the doctor", "Dr. Test" not in page)
-_, page = open_page("staff", ssn="200000009", name="Test Person", email="p@example.com", gender="F", salary="8000",
-                    start_date="2026-01-01", department="1")
-check("add a staff member", "Test Person" in page)
-_, page = open_page("deleteStaff?id=200000009")
-check("delete the staff member", "Test Person" not in page)
-_, page = open_page("equipment", id="9", name="Test Device", model="T-1", price="100", interval="6 months")
-check("add equipment", "Test Device" in page)
-_, page = open_page("maintenance", id="9", date="2027-02-01", equipment_id="9", company_id="1", type="Check",
-                    cost="50", status="Pending")
-check("add a maintenance record", "2027-02-01" in page, page[-600:])
-_, page = open_page("deleteEquipment?id=9")
-check("delete equipment that has a maintenance record", "Test Device" not in page)
-open_page("logout")
-url, _ = open_page("dashboard")
-check("logging out ends the session", url.endswith("/login.jsp"), url)
+status, answer = api("POST", "login", body={"username": "demo-doctor", "password": "Demo123"})
+doctor = answer.get("token")
+check("the app signs in as a doctor", status == 200 and answer["me"]["role"] == "DOCTOR", answer)
+check("the app reads the doctor's day", api("GET", "schedule", doctor)[0] == 200)
+check("the API is closed without a sign-in", api("GET", "schedule")[0] == 401)
+
+if not LOOK:
+    name = "سارة إبراهيم " + secrets.token_hex(3)
+    ssn = "299" + str(secrets.randbelow(10**8)).zfill(8)
+    status, where, page = visitors["reception"].open("patients", action="save", name=name, ssn=ssn, phone="01900000099", bloodTypeId="1")
+    check("reception adds a patient with an Arabic name", status == 200 and name in page, page[-400:])
+    check("reception cannot use the same SSN again", visitors["reception"].open("patients", action="save", name="Other", ssn=ssn)[0] in (400, 409))
+    check("a demo account cannot delete", visitors["reception"].open("patients", action="delete", id="1")[0] == 403)
+    check("the demo admin cannot change anything", visitors["admin"].open("staff", action="save", name="X", departmentId="1")[0] == 403)
+    check("a form on another site is refused", visitors["reception"].open("patients", _from="https://evil.example", action="save", name="X")[0] == 403)
+
+    username = "visitor-" + secrets.token_hex(4)
+    status, answer = api("POST", "signup", body={"name": "Visitor", "username": username, "password": secrets.token_urlsafe(12)})
+    patient = answer.get("token")
+    check("a new patient signs up from the app", status == 200 and answer["me"]["role"] == "PATIENT", answer)
+    card = next(d for d in api("GET", "doctors", patient)[1] if d["name"] == "Dr. Sara Adel")
+    day = datetime.date.today() + datetime.timedelta(days=9)
+    while day.isoweekday() not in card["days"]:
+        day += datetime.timedelta(days=1)
+    slots = api("GET", f"doctors/{card['id']}/slots?date={day}", patient)[1]
+    status, booked = api("POST", "appointments", patient, {"doctorId": card["id"], "startsAt": slots[0]})
+    check("the patient books from the app", status == 200, booked)
+    check("nobody can take the same time", api("POST", "appointments", patient, {"doctorId": card["id"], "startsAt": slots[0]})[0] == 409)
+    check("reception sees the booking on the website", "Visitor" in visitors["reception"].open(f"appointments?date={day}")[2])
+    check("the doctor sees it in the app", "Visitor" in [v["patient"] for v in api("GET", f"schedule?date={day}", doctor)[1]])
+    check("a patient cannot call the doctor's side", api("GET", "schedule", patient)[0] == 403)
+    check("the patient cancels", api("POST", f"appointments/{booked.get('id')}/cancel", patient)[0] == 200)
+    check("the time is free again", slots[0] in api("GET", f"doctors/{card['id']}/slots?date={day}", patient)[1])
+    api("POST", "logout", patient)
+    check("signing out ends the sign-in", api("GET", "me", patient)[0] == 401)
 
 print(f"\n{failures} failed" if failures else "\nAll checks passed")
 sys.exit(1 if failures else 0)

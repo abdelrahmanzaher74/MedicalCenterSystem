@@ -1,0 +1,22 @@
+# Describes the site to Render (https://render.com/docs/blueprint-spec). The free plan needs no card.
+# Secrets are not here: Render asks for the values marked "sync: false" and keeps them in its settings.
+services:
+  - type: web
+    name: medical-center-demo
+    runtime: docker
+    plan: free
+    region: frankfurt
+    branch: master
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL # from Neon: postgresql://...
+        sync: false
+      - key: ADMIN_USERNAME # the first real admin. The password needs at least 8 characters
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DEMO
+        value: "true"
+      - key: CLIENT_IP_HEADER # Render's own proxy writes the visitor's address here
+        value: CF-Connecting-IP
