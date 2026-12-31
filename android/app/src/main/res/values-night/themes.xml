@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="paper">#0E1716</color>
+    <color name="paper">#0B1B22</color>
 
     <style name="Theme.MedicalCenter" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>

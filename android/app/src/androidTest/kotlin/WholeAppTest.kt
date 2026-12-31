@@ -15,6 +15,7 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -88,33 +89,51 @@ class WholeAppTest {
             compose.waitForIdle()
         }
         inList(name).performClick()
-        wait(R.string.visits_with_you)
-        last(text(R.string.add_disease)).performClick()
+        wait(R.string.write_on_the_day)
+        last(text(R.string.whole_file)).performScrollTo().performClick()
+        inList(text(R.string.add_disease)).performClick()
         last("Diabetes").performClick()
         compose.waitUntil("the disease in the file", 30_000) { has("Diabetes") }
         compose.onNodeWithContentDescription(text(R.string.back)).performClick()
-        wait(R.string.my_schedule)
 
-        // Then the doctor changes the note of an earlier visit
+        // The doctor asks for an operation, and takes it back
+        wait(R.string.write_on_the_day)
+        last(text(R.string.ask_operation)).performScrollTo().performClick()
+        wait(R.string.send_to_reception)
+        type(R.string.operation, "Operation of $name")
+        last(text(R.string.send_to_reception)).performScrollTo().performClick()
+        wait(R.string.message_asked)
+        wait(R.string.write_on_the_day)
+        compose.onNodeWithContentDescription(text(R.string.back)).performClick()
+        wait(R.string.today)
+        last(text(R.string.operations)).performClick()
+        inList("Operation of $name")
+        inList(text(R.string.take_back)).performScrollTo()
+        compose.runOnUiThread { app.background.launch { app.api.operations().filter { it.patient == name }.forEach { app.api.takeBackOperation(it.id) } } }
+        last(text(R.string.my_schedule)).performClick()
+
+        // Then the doctor changes an earlier visit: a medicine that was not added yet, and the note
+        wait(R.string.today)
         last(text(R.string.today)).performClick()
         var shown = Clinic.today()
         fun waitForVisits() = compose.waitUntil("the visits of $shown", 60_000) {
             has(formats.day(shown)) && compose.onAllNodes(hasScrollToNodeAction()).fetchSemanticsNodes().isNotEmpty()
         }
-        waitForVisits()
-        repeat(7) {
-            if (!has(text(R.string.edit_note))) {
-                shown = shown.minusDays(1)
-                compose.onNodeWithContentDescription(text(R.string.previous_day)).performClick()
-                waitForVisits()
-            }
-        }
-        last(text(R.string.edit_note)).performScrollTo().performClick()
+        do {
+            shown = shown.minusDays(1)
+            compose.onNodeWithContentDescription(text(R.string.previous_day)).performClick()
+            waitForVisits()
+        } while (!has(text(R.string.status_done)) && shown > Clinic.today().minusDays(7))
+        inList(text(R.string.status_done)).performClick()
+        wait(R.string.add_medicine)
+        type(R.string.medicine, "Syrup for $name")
+        type(R.string.dose, "Twice a day")
         val note = "Written on a phone, $name. "
         type(R.string.note, note)
         last(text(R.string.save)).performScrollTo().performClick()
         wait(R.string.message_saved)
-        wait(note.trim())
+        waitForVisits()
+        inList(note.trim())
         signOut()
     }
 

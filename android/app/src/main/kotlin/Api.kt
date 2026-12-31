@@ -4,6 +4,7 @@ import java.io.IOException
 import java.net.SocketTimeoutException
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.util.Locale
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
@@ -28,6 +29,9 @@ import okhttp3.Response
 
 enum class Role { ADMIN, RECEPTION, DOCTOR, PATIENT }
 enum class Status { BOOKED, DONE, CANCELLED, NO_SHOW }
+/** Where a patient is between the door and the doctor, on the day of the visit. */
+enum class Place { WAITING, INSIDE }
+enum class Stage { REQUESTED, PLANNED, RUNNING, DONE, CANCELLED }
 
 @Serializable
 data class Me(val username: String, val name: String, val role: Role, val demo: Boolean = false)
@@ -42,16 +46,45 @@ data class Doctor(
 )
 
 @Serializable
+data class Medicine(val id: Int, val name: String, val dose: String, val howLong: String? = null)
+
+/** While the patient waits, [ahead] counts the people the doctor sees before them. */
+@Serializable
 data class PatientVisit(
     val id: Int, @Serializable(TimeText::class) val startsAt: LocalDateTime, val status: Status, val doctor: String,
-    val specialization: String? = null, val price: Double? = null, val service: String? = null,
+    val specialization: String? = null, val price: Double? = null, val service: String? = null, val doctorId: Int = 0,
+    val place: Place? = null, val ahead: Int? = null, val medicines: List<Medicine> = emptyList(),
 )
 
 @Serializable
 data class DoctorVisit(
     val id: Int, @Serializable(TimeText::class) val startsAt: LocalDateTime, val status: Status, val patientId: Int, val patient: String,
     @Serializable(DayText::class) val birthDate: LocalDate? = null, val service: String? = null, val note: String? = null,
+    val place: Place? = null, val medicines: List<Medicine> = emptyList(),
 )
+
+/** An operation of the patient who is signed in. Without [startsAt], reception did not choose its time yet. */
+@Serializable
+data class PatientOperation(
+    val id: Int, val name: String, val status: Stage, @Serializable(TimeText::class) val startsAt: LocalDateTime? = null, val minutes: Int,
+    val room: String? = null, val doctorId: Int, val doctor: String, val price: Double? = null, val instructions: String? = null,
+)
+
+@Serializable
+data class DoctorOperation(
+    val id: Int, val name: String, val status: Stage, val urgent: Boolean = false, @Serializable(TimeText::class) val startsAt: LocalDateTime? = null,
+    val minutes: Int, val room: String? = null, val patientId: Int, val patient: String, val requestNote: String? = null, val report: String? = null,
+)
+
+/** [operation] is its name, or null when the bill is for a visit. */
+@Serializable
+data class Bill(
+    val id: Int, @Serializable(TimeText::class) val createdAt: LocalDateTime, val doctor: String, val operation: String? = null, val service: String? = null,
+    val amount: Double, val paid: Double, val left: Double, val payments: List<Payment> = emptyList(),
+)
+
+@Serializable
+data class Payment(val amount: Double, val method: String, @Serializable(TimeText::class) val paidAt: LocalDateTime, val returned: Boolean = false)
 
 @Serializable
 data class Disease(val id: Int, val name: String)
@@ -60,6 +93,7 @@ data class Disease(val id: Int, val name: String)
 data class PatientFile(
     val id: Int, val name: String, @Serializable(DayText::class) val birthDate: LocalDate? = null, val gender: String? = null, val phone: String? = null,
     val bloodType: String? = null, val diseases: List<Disease> = emptyList(), val visits: List<DoctorVisit> = emptyList(),
+    val operations: List<DoctorOperation> = emptyList(),
 )
 
 /** The site refused, or could not be reached. [code] is one of the API's codes, or [OFFLINE] or [NO_SERVER]. */
@@ -101,9 +135,22 @@ class Api(
     suspend fun book(doctorId: Int, at: LocalDateTime) = send<Unit>("POST", "appointments", mapOf("doctorId" to "$doctorId", "startsAt" to "$at"))
     suspend fun cancel(appointmentId: Int) = send<Unit>("POST", "appointments/$appointmentId/cancel")
 
+    suspend fun myOperations(): List<PatientOperation> = send("GET", "operations")
+    suspend fun bills(): List<Bill> = send("GET", "bills")
+
     suspend fun schedule(day: LocalDate): List<DoctorVisit> = send("GET", "schedule?date=$day")
     suspend fun setResult(appointmentId: Int, result: Status, note: String) =
         send<Unit>("POST", "appointments/$appointmentId/result", mapOf("result" to result.name, "note" to note))
+    suspend fun callIn(appointmentId: Int) = send<Unit>("POST", "appointments/$appointmentId/call")
+    suspend fun addMedicine(appointmentId: Int, name: String, dose: String, howLong: String) =
+        send<Unit>("POST", "appointments/$appointmentId/medicines", mapOf("name" to name, "dose" to dose, "howLong" to howLong))
+    suspend fun removeMedicine(appointmentId: Int, medicineId: Int) = send<Unit>("DELETE", "appointments/$appointmentId/medicines/$medicineId")
+    suspend fun operations(): List<DoctorOperation> = send("GET", "operations")
+    suspend fun askForOperation(patientId: Int, name: String, minutes: Int, urgent: Boolean, note: String) =
+        send<Unit>("POST", "operations", mapOf("patientId" to "$patientId", "name" to name, "minutes" to "$minutes", "urgent" to "$urgent", "note" to note))
+    suspend fun takeBackOperation(id: Int) = send<Unit>("POST", "operations/$id/cancel")
+    suspend fun startOperation(id: Int) = send<Unit>("POST", "operations/$id/start")
+    suspend fun finishOperation(id: Int, report: String) = send<Unit>("POST", "operations/$id/finish", mapOf("report" to report))
     suspend fun patient(id: Int): PatientFile = send("GET", "patients/$id")
     suspend fun diseases(): List<Disease> = send("GET", "diseases")
     suspend fun setDisease(patientId: Int, diseaseId: Int, has: Boolean) =
@@ -140,6 +187,7 @@ class Api(
     /** One call. Returns null when something between the app and the site answered in its place. */
     private suspend fun once(method: String, path: String, body: Map<String, String>?, token: String?): String? {
         val request = Request.Builder().url(server.resolve("/$path")!!)
+            .header("Accept-Language", Locale.getDefault().toLanguageTag()) // the made-up records come in Arabic too
             .method(method, if (method == "GET") null else json.encodeToString(body.orEmpty()).toRequestBody(JSON))
         token?.let { request.header("Authorization", "Bearer $it") }
         val answer = try {

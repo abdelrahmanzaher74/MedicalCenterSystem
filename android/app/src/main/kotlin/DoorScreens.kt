@@ -3,6 +3,7 @@ package io.github.abdelrahmanzaher74.medicalcenter
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -19,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
@@ -58,10 +61,10 @@ fun SignInScreen(busy: Boolean, problem: String?, ended: Boolean, signIn: (Strin
     var password by rememberSaveable { mutableStateOf("") }
     val ready = username.isNotBlank() && password.isNotEmpty()
 
-    Image(
-        painterResource(R.drawable.pulse), null,
-        Modifier.size(64.dp).clip(MaterialTheme.shapes.large).background(colorResource(R.color.main)),
-    )
+    Box(Modifier.size(64.dp).clip(MaterialTheme.shapes.large).background(colorResource(R.color.main)), Alignment.Center) {
+        // The drawing has an empty edge, which the phone's home screen cuts off. Here the round corners do that
+        Image(painterResource(R.drawable.mark), null, Modifier.requiredSize(104.dp))
+    }
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.app_name), Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.door_intro), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -117,7 +120,7 @@ private fun Door(content: @Composable ColumnScope.() -> Unit) = Surface(color = 
 
 @Composable
 private fun DemoDoor(title: Int, text: Int, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) =
-    OutlinedCard(onClick, modifier.fillMaxHeight(), enabled = enabled) {
+    OutlinedCard(onClick, modifier.fillMaxHeight(), enabled = enabled, colors = CardDefaults.outlinedCardColors(MaterialTheme.colorScheme.surfaceContainerLowest)) {
         Column(Modifier.padding(14.dp)) {
             Text(stringResource(title), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleMedium)
             Quiet(stringResource(text))
@@ -135,7 +138,7 @@ private fun Field(
     secret: Boolean = false, capital: Boolean = false, hint: Int? = null, last: (() -> Unit)? = null,
 ) = OutlinedTextField(
     value, onChange, Modifier.fillMaxWidth().semantics { contentType = content },
-    label = { Text(stringResource(label)) }, supportingText = hint?.let { { Text(stringResource(it)) } }, singleLine = true, shape = MaterialTheme.shapes.medium,
+    label = { Text(stringResource(label)) }, supportingText = hint?.let { { Text(stringResource(it)) } }, singleLine = true, shape = MaterialTheme.shapes.medium, colors = fieldColors(),
     visualTransformation = if (secret) PasswordVisualTransformation() else VisualTransformation.None,
     keyboardOptions = KeyboardOptions(
         capitalization = if (capital) KeyboardCapitalization.Words else KeyboardCapitalization.None, autoCorrectEnabled = false,

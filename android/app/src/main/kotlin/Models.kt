@@ -1,6 +1,7 @@
 package io.github.abdelrahmanzaher74.medicalcenter
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -32,7 +33,7 @@ data class Loaded<out T>(val value: T? = null, val loading: Boolean = false, val
 
 /** A short message at the bottom of the screen: what was done, or the code of what went wrong. */
 sealed interface Message {
-    enum class Done : Message { BOOKED, CANCELLED, SAVED }
+    enum class Done : Message { BOOKED, CANCELLED, SAVED, ASKED, TAKEN_BACK }
     data class Problem(val code: String) : Message
 }
 
@@ -69,8 +70,9 @@ abstract class ScreenModel(protected val app: Container) : ViewModel() {
         }
     }
 
-    protected fun <T> read(old: Loaded<T>, show: (Loaded<T>) -> Unit, work: suspend () -> T): Job {
-        show(old.copy(loading = true, problem = null))
+    /** A [quiet] reading shows nothing while it goes on, and a problem on the way does not matter. The next one comes soon. */
+    protected fun <T> read(old: Loaded<T>, show: (Loaded<T>) -> Unit, quiet: Boolean = false, work: suspend () -> T): Job {
+        if (!quiet) show(old.copy(loading = true, problem = null))
         return viewModelScope.launch {
             try {
                 show(Loaded(work()))
@@ -124,9 +126,13 @@ class AppointmentsModel(app: Container) : ScreenModel(app) {
         private set
     private var reading: Job? = null
 
-    fun load() {
+    /** The patient sits outside, or is with the doctor. The page then reads again every few seconds. */
+    val inLine get() = visits.value.orEmpty().any { it.place != null }
+
+    fun load(quiet: Boolean = false) {
+        if (quiet && visits.loading) return
         reading?.cancel()
-        reading = read(visits, { visits = it }) { api.appointments() }
+        reading = read(visits, { visits = it }, quiet) { api.appointments() }
     }
 
     fun cancel(visit: PatientVisit) = send {
@@ -136,6 +142,18 @@ class AppointmentsModel(app: Container) : ScreenModel(app) {
         } finally {
             load()
         }
+    }
+}
+
+/** A page that only shows a list: the patient's operations, or their bills. */
+class ListModel<T>(app: Container, private val from: suspend Api.() -> List<T>) : ScreenModel(app) {
+    var all by mutableStateOf(Loaded<List<T>>(loading = true))
+        private set
+    private var reading: Job? = null
+
+    fun load() {
+        reading?.cancel()
+        reading = read(all, { all = it }) { api.from() }
     }
 }
 
@@ -195,29 +213,113 @@ class TimesModel(app: Container, private val doctorId: Int, workdays: List<Int>)
     }
 }
 
+/** What a doctor has on one day. */
+data class DoctorDay(val visits: List<DoctorVisit>, val operations: List<DoctorOperation> = emptyList())
+
 class ScheduleModel(app: Container) : ScreenModel(app) {
     var day: LocalDate by mutableStateOf(Clinic.today())
         private set
-    var visits by mutableStateOf(Loaded<List<DoctorVisit>>(loading = true))
+    var plan by mutableStateOf(Loaded<DoctorDay>(loading = true))
         private set
     private var reading: Job? = null
 
     fun open(other: LocalDate) {
         day = other
-        visits = Loaded()
+        plan = Loaded()
         load()
     }
+
+    fun load(quiet: Boolean = false) {
+        if (quiet && plan.loading) return
+        val day = day
+        reading?.cancel()
+        reading = read(plan, { plan = it }, quiet) { DoctorDay(api.schedule(day), api.operations().filter { it.startsAt?.toLocalDate() == day }) }
+    }
+
+    fun callIn(visit: DoctorVisit, then: () -> Unit) = send {
+        try {
+            api.callIn(visit.id)
+            then()
+        } catch (e: Failure) {
+            load()
+            throw e
+        }
+    }
+}
+
+/** What the doctor typed for one medicine. */
+data class NewMedicine(val name: String, val dose: String, val howLong: String)
+
+class VisitModel(app: Container, private val visitId: Int, private val patientId: Int) : ScreenModel(app) {
+    var file by mutableStateOf(Loaded<PatientFile>(loading = true))
+        private set
+    /** Grows with each medicine that reached the site, so the form knows when to become empty. */
+    var added by mutableIntStateOf(0)
+        private set
+    var finished by mutableStateOf(false)
+        private set
+    private var reading: Job? = null
 
     fun load() {
         reading?.cancel()
-        reading = read(visits, { visits = it }) { api.schedule(day) }
+        reading = read(file, { file = it }) { api.patient(patientId) }
     }
 
-    fun setResult(visit: DoctorVisit, result: Status, note: String) = send {
-        api.setResult(visit.id, result, note.trim())
-        app.messages.trySend(Message.Done.SAVED)
+    fun add(medicine: NewMedicine) = send { write(medicine) }
+
+    fun remove(medicine: Medicine) = send {
+        api.removeMedicine(visitId, medicine.id)
         load()
     }
+
+    private suspend fun write(medicine: NewMedicine) {
+        api.addMedicine(visitId, medicine.name.trim(), medicine.dose.trim(), medicine.howLong.trim())
+        added++
+        load()
+    }
+
+    /** Saves the note, and a medicine that was typed but not added yet. [leave] closes the page after it. */
+    fun save(result: Status, note: String, typed: NewMedicine?, leave: Boolean) = send {
+        if (typed != null) write(typed)
+        api.setResult(visitId, result, note.trim())
+        app.messages.trySend(Message.Done.SAVED)
+        if (leave) finished = true else load()
+    }
+}
+
+class AskModel(app: Container, private val patientId: Int) : ScreenModel(app) {
+    var sent by mutableStateOf(false)
+        private set
+
+    fun ask(name: String, minutes: Int, urgent: Boolean, note: String) = send {
+        api.askForOperation(patientId, name.trim(), minutes, urgent, note.trim())
+        app.messages.trySend(Message.Done.ASKED)
+        sent = true
+    }
+}
+
+class DoctorOperationsModel(app: Container) : ScreenModel(app) {
+    var all by mutableStateOf(Loaded<List<DoctorOperation>>(loading = true))
+        private set
+    private var reading: Job? = null
+
+    fun load() {
+        reading?.cancel()
+        reading = read(all, { all = it }) { api.operations() }
+    }
+
+    private fun change(message: Message, work: suspend () -> Unit) = send {
+        try {
+            work()
+            app.messages.trySend(message)
+        } finally {
+            load()
+        }
+    }
+
+    fun takeBack(operation: DoctorOperation) = change(Message.Done.TAKEN_BACK) { api.takeBackOperation(operation.id) }
+    fun start(operation: DoctorOperation) = change(Message.Done.SAVED) { api.startOperation(operation.id) }
+    fun finish(operation: DoctorOperation, report: String) = change(Message.Done.SAVED) { api.finishOperation(operation.id, report.trim()) }
 }
 
 class FileModel(app: Container, private val patientId: Int) : ScreenModel(app) {
@@ -225,10 +327,6 @@ class FileModel(app: Container, private val patientId: Int) : ScreenModel(app) {
         private set
     var diseases by mutableStateOf(Loaded<List<Disease>>(loading = true))
         private set
-
-    init {
-        load()
-    }
 
     fun load() {
         read(file, { file = it }) { api.patient(patientId) }

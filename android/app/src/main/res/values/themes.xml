@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="main">#0B5D57</color>
-    <color name="paper">#F4F7F5</color>
+    <color name="main">#1266AD</color>
+    <color name="paper">#EEF3F6</color>
 
     <style name="Theme.MedicalCenter" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/paper</item>
